@@ -75,8 +75,8 @@ export const App: React.FC = () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
+      setDeferredPrompt(null);
       if (outcome === 'accepted') {
-        setDeferredPrompt(null);
         setIsInstallOpen(false);
       }
     }
@@ -93,34 +93,45 @@ export const App: React.FC = () => {
     soundEngine.masterVolume = gameState.settings.masterVolume;
   }, []);
 
-  // Register PWA Service Worker with non-intrusive update detection
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js')
-        .then((reg) => {
-          setSwRegistration(reg);
-          reg.addEventListener('updatefound', () => {
-            const newWorker = reg.installing;
-            if (newWorker) {
-              newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  // New update is ready and waiting!
-                  setUpdateAvailable(true);
-                }
-              });
-            }
-          });
-        })
-        .catch((err) => console.log('SW registration note:', err));
-    }
+    if (!('serviceWorker' in navigator)) return;
+    let disposed = false;
+    let registration: ServiceWorkerRegistration | undefined;
+    let installing: ServiceWorker | null = null;
+    const checkWaiting = () => {
+      if (!disposed) setUpdateAvailable(Boolean(registration?.waiting && navigator.serviceWorker.controller));
+    };
+    const observe = () => {
+      installing?.removeEventListener('statechange', checkWaiting);
+      installing = registration?.installing ?? null;
+      installing?.addEventListener('statechange', checkWaiting);
+      checkWaiting();
+    };
+    const refresh = () => {
+      if (document.visibilityState === 'visible') registration?.update().catch(() => {});
+    };
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      if (disposed) return;
+      registration = reg;
+      setSwRegistration(reg);
+      reg.addEventListener('updatefound', observe);
+      observe();
+    }).catch(console.warn);
+    document.addEventListener('visibilitychange', refresh);
+    navigator.serviceWorker.addEventListener('controllerchange', checkWaiting);
+    return () => {
+      disposed = true;
+      registration?.removeEventListener('updatefound', observe);
+      installing?.removeEventListener('statechange', checkWaiting);
+      document.removeEventListener('visibilitychange', refresh);
+      navigator.serviceWorker.removeEventListener('controllerchange', checkWaiting);
+    };
   }, []);
 
-  // Trigger non-disruptive reload when player taps update banner
   const handleApplyUpdate = () => {
-    if (swRegistration && swRegistration.waiting) {
-      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-    }
-    window.location.reload();
+    if (!swRegistration?.waiting) return;
+    navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+    swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
   };
 
   // Update game settings
