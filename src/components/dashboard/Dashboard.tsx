@@ -45,6 +45,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const completedDailyCount = dailyQuests.filter(q => q.status === 'completed').length;
   const dailyPct = dailyQuests.length > 0 ? Math.round((completedDailyCount / dailyQuests.length) * 100) : 0;
 
+  const nextQuest = dailyQuests.find(q => q.status === 'active') ??
+    dailyQuests.find(q => q.status === 'available');
+
   const attributeKeys: AttributeKey[] = [
     'strength',
     'vitality',
@@ -291,7 +294,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* RIGHT COLUMN: Action Hub, Daily Quests, & Advisor */}
       <section className="dashboard-column actions-column">
-        {/* Prominent Quick Actions Call to Action */}
+        <section className="mission-brief" aria-label="Daily mission briefing">
+          <span className="hud-tag">DAILY BRIEFING · {completedDailyCount}/{dailyQuests.length}</span>
+          <h2>{nextQuest?.title ?? (dailyQuests.length && completedDailyCount === dailyQuests.length ? 'Daily missions cleared' : 'Choose your next mission')}</h2>
+          {nextQuest ? <>
+            <p>{nextQuest.durationMinutes} min · {nextQuest.xpReward} XP · {nextQuest.attribute}</p>
+            <a href={'#quest-' + nextQuest.id}>View mission ↓</a>
+          </> : <button className="hud-btn-secondary" onClick={onOpenCreateQuest}>Create a quest</button>}
+        </section>
         <div className="quick-action-cta-bar">
           <button className="primary-focus-dungeon-btn" onClick={onEnterDungeon}>
             <span className="btn-icon">🗝️</span>
@@ -350,17 +360,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 const isDone = quest.status === 'completed';
                 return (
                   <div
+                    id={'quest-' + quest.id}
                     key={quest.id}
                     className={`quest-item-row ${isDone ? 'completed' : ''}`}
                     onClick={() => onToggleQuest(quest.id)}
-                    role="button"
-                    tabIndex={0}
+                    
                   >
                     <div className="checkbox-frame">
                       <input
                         type="checkbox"
                         checked={isDone}
+                        disabled={isDone}
                         onChange={() => onToggleQuest(quest.id)}
+                        aria-label={quest.title}
                         className="hud-checkbox"
                         onClick={e => e.stopPropagation()}
                       />

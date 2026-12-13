@@ -160,12 +160,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             <div className="form-group">
-              <label>Optional Custom Supabase / REST Cloud Endpoint</label>
+              <label>Supabase project URL</label>
               <input
                 type="url"
                 value={endpointUrl}
                 onChange={e => setEndpointUrl(e.target.value)}
-                placeholder="https://your-project.supabase.co (Leave empty for default cloud vault)"
+                placeholder="https://your-project.supabase.co"
                 className="hud-input"
               />
             </div>
@@ -262,7 +262,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
               <h4 className="section-title" style={{ margin: 0 }}>SYSTEM UPDATES & ENGINE VERSION</h4>
               <span style={{ fontSize: '0.8rem', color: '#00f0ff', padding: '2px 8px', border: '1px solid #00f0ff', borderRadius: '4px' }}>
-                v2.5.1 ACTIVE
+                Web app
               </span>
             </div>
             <p className="settings-desc">
@@ -295,22 +295,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   setCheckingUpdate(true);
                   setUpdateStatus(null);
                   try {
-                    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-                      const reg = await navigator.serviceWorker.getRegistration();
-                      if (reg) await reg.update();
-                    }
-                    const res = await fetch('./version.json?t=' + Date.now());
-                    if (res.ok) {
-                      const data = await res.json();
-                      setCheckingUpdate(false);
-                      setUpdateStatus(`✓ System verified: Running ${data.protocol || 'v2.5.1'}. Combat engine is current.`);
-                    } else {
-                      setCheckingUpdate(false);
-                      setUpdateStatus('✓ System Core verified. Running on latest stable protocol.');
-                    }
+                    const reg = await navigator.serviceWorker?.getRegistration();
+                    if (!reg) throw new Error('Unavailable');
+                    await reg.update();
+                    setUpdateStatus(reg.waiting ? 'Update ready to install.' : reg.installing ? 'Downloading update…' : 'No new update found.');
                   } catch {
+                    setUpdateStatus('Could not check for updates. Reconnect and try again.');
+                  } finally {
                     setCheckingUpdate(false);
-                    setUpdateStatus('✓ System verified. Operating on latest local protocol.');
                   }
                 }}
                 disabled={checkingUpdate}

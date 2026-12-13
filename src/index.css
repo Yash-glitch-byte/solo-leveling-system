@@ -2699,3 +2699,20 @@ body {
 .desktop-nav-bar::-webkit-scrollbar {
   display: none;
 }
+
+.mission-brief { padding: 1.25rem; border: 1px solid #325267; border-radius: 12px; background: linear-gradient(120deg,#102d40,#101322 75%); color: #edf9ff; }
+.mission-brief h2 { margin: .45rem 0; font-size: clamp(1.25rem,4vw,1.7rem); }
+.mission-brief p { color: #bad5df; }
+.mission-brief a { color: #8dedff; display: inline-flex; align-items: center; min-height: 44px; }
+.update-notification-banner { width: 100%; min-height: 44px; }
+:focus-visible { outline: 2px solid #8dedff; outline-offset: 3px; }
+@media (max-width: 720px) { .dashboard-layout .actions-column { order: -1; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+.install-sheet { width: min(90vw, 28rem); max-height: 85dvh; overflow: auto; padding: 1.5rem; margin: auto; color: #edf9ff; background: #0c1826; border: 1px solid #365568; border-radius: 16px; }
+.install-sheet::backdrop { background: rgb(2 5 10 / 80%); }
+.install-sheet img { border-radius: 14px; }
+.install-sheet p { margin: 1rem 0; line-height: 1.55; }
+.install-sheet button { min-height: 44px; margin: .35rem .5rem .35rem 0; }

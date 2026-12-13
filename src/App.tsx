@@ -14,7 +14,7 @@ import {
   BatchEvidenceSubmission,
   PlayerPrivacySettings
 } from './types';
-import { loadGameState, saveGameState } from './storage';
+import { getTodayString, loadGameState, renewDailyMissions, saveGameState } from './storage';
 import { processXpGain, LevelUpResult } from './game/progression';
 import { soundEngine } from './game/sound';
 
@@ -44,7 +44,7 @@ import { VoiceCompanionView } from './components/voice/VoiceCompanionView';
 import { BatchEvidenceModal } from './components/verification/BatchEvidenceModal';
 
 export const App: React.FC = () => {
-  const [gameState, setGameState] = useState<SystemReawakenState>(() => loadGameState());
+  const [gameState, setGameState] = useState<SystemReawakenState>(() => renewDailyMissions(loadGameState()));
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isCreateQuestOpen, setIsCreateQuestOpen] = useState<boolean>(false);
@@ -75,12 +75,22 @@ export const App: React.FC = () => {
     if (deferredPrompt) {
       deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
+      setDeferredPrompt(null);
       if (outcome === 'accepted') {
-        setDeferredPrompt(null);
         setIsInstallOpen(false);
       }
     }
   };
+
+  useEffect(() => {
+    const refresh = () => setGameState(renewDailyMissions);
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   // Auto-save on every state change
   useEffect(() => {
@@ -93,34 +103,45 @@ export const App: React.FC = () => {
     soundEngine.masterVolume = gameState.settings.masterVolume;
   }, []);
 
-  // Register PWA Service Worker with non-intrusive update detection
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js')
-        .then((reg) => {
-          setSwRegistration(reg);
-          reg.addEventListener('updatefound', () => {
-            const newWorker = reg.installing;
-            if (newWorker) {
-              newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  // New update is ready and waiting!
-                  setUpdateAvailable(true);
-                }
-              });
-            }
-          });
-        })
-        .catch((err) => console.log('SW registration note:', err));
-    }
+    if (!('serviceWorker' in navigator)) return;
+    let disposed = false;
+    let registration: ServiceWorkerRegistration | undefined;
+    let installing: ServiceWorker | null = null;
+    const checkWaiting = () => {
+      if (!disposed) setUpdateAvailable(Boolean(registration?.waiting && navigator.serviceWorker.controller));
+    };
+    const observe = () => {
+      installing?.removeEventListener('statechange', checkWaiting);
+      installing = registration?.installing ?? null;
+      installing?.addEventListener('statechange', checkWaiting);
+      checkWaiting();
+    };
+    const refresh = () => {
+      if (document.visibilityState === 'visible') registration?.update().catch(() => {});
+    };
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      if (disposed) return;
+      registration = reg;
+      setSwRegistration(reg);
+      reg.addEventListener('updatefound', observe);
+      observe();
+    }).catch(console.warn);
+    document.addEventListener('visibilitychange', refresh);
+    navigator.serviceWorker.addEventListener('controllerchange', checkWaiting);
+    return () => {
+      disposed = true;
+      registration?.removeEventListener('updatefound', observe);
+      installing?.removeEventListener('statechange', checkWaiting);
+      document.removeEventListener('visibilitychange', refresh);
+      navigator.serviceWorker.removeEventListener('controllerchange', checkWaiting);
+    };
   }, []);
 
-  // Trigger non-disruptive reload when player taps update banner
   const handleApplyUpdate = () => {
-    if (swRegistration && swRegistration.waiting) {
-      swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
-    }
-    window.location.reload();
+    if (!swRegistration?.waiting) return;
+    navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+    swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
   };
 
   // Update game settings
@@ -171,26 +192,13 @@ export const App: React.FC = () => {
     if (quest.status !== 'completed') {
       soundEngine.playPing();
       setVerifyingQuest(quest);
-    } else {
-      // Revert completed status
-      soundEngine.playPing();
-      setGameState(prev => ({
-        ...prev,
-        quests: prev.quests.map(q =>
-          q.id === questId ? { ...q, status: 'available' as const, completedAt: undefined } : q
-        ),
-        player: {
-          ...prev.player,
-          currentXp: Math.max(0, prev.player.currentXp - quest.xpReward)
-        }
-      }));
     }
   };
 
   // Verified Quest Completion with Voice Announcement
   const handleVerifyAndCompleteQuest = (questId: string, fullReward: boolean, proofDetails?: string) => {
     const quest = gameState.quests.find(q => q.id === questId);
-    if (!quest) return;
+    if (!quest || quest.status === 'completed') return;
 
     soundEngine.playQuestComplete();
 
@@ -214,7 +222,7 @@ export const App: React.FC = () => {
       setLootRewardSource(quest.title);
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getTodayString();
 
     setGameState(prev => {
       const updatedQuests = prev.quests.map(q =>
@@ -223,7 +231,8 @@ export const App: React.FC = () => {
               ...q,
               status: 'completed' as const,
               completedAt: new Date().toISOString(),
-              verificationTier: fullReward ? ('sensor_verified' as const) : ('self_reported' as const),
+              verificationTier: fullReward ? 'evidence_attached' : 'self_reported',
+              verificationStatus: fullReward ? 'supported' as const : 'self_reported' as const,
               completionNotes: proofDetails || q.completionNotes
             }
           : q
@@ -353,7 +362,7 @@ export const App: React.FC = () => {
 
     setLootRewardSource(session.name || 'Instant Dungeon Chamber');
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getTodayString();
     const sessionMins = Math.floor(session.elapsedSeconds / 60) || session.durationMinutes;
 
     setGameState(prev => {
@@ -868,7 +877,8 @@ export const App: React.FC = () => {
   const handleSubmitBatchEvidence = (submission: BatchEvidenceSubmission) => {
     soundEngine.playLevelUp();
     const verifStatus = submission.status || submission.verificationTier || 'supported';
-    const selectedQuests = gameState.quests.filter(q => submission.questIds.includes(q.id));
+    const selectedQuests = gameState.quests.filter(q => q.status !== 'completed' && submission.questIds.includes(q.id));
+    if (!selectedQuests.length) return;
     let totalBatchXp = 0;
     selectedQuests.forEach(q => {
       const xpMult = (gameState.monarch.unlocked && gameState.monarch.authorityActive) ? 1.15 : 1.0;
@@ -910,7 +920,7 @@ export const App: React.FC = () => {
 
     setGameState(prev => {
       const updatedQuests = prev.quests.map(q => {
-        if (!submission.questIds.includes(q.id)) return q;
+        if (q.status === 'completed' || !submission.questIds.includes(q.id)) return q;
         return {
           ...q,
           status: 'completed' as const,
@@ -1200,7 +1210,7 @@ export const App: React.FC = () => {
           settings={gameState.settings}
           updateSettings={handleUpdateSettings}
           fullState={gameState}
-          onRestoreState={restored => setGameState(restored)}
+          onRestoreState={restored => setGameState(renewDailyMissions(restored))}
           onRecalibrateProgress={handleRecalibrateProgress}
           onClose={() => setIsSettingsOpen(false)}
           updateAvailable={updateAvailable}

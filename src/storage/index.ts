@@ -19,7 +19,26 @@ export const STORAGE_KEY = 'SYSTEM_REAWAKEN_PLAYER_DATA_V1';
 export const LEGACY_KEY_V1 = 'SOLO_LEVELING_PLAYER_DATA_V1';
 export const LEGACY_KEY_V2 = 'SOLO_LEVELING_PLAYER_DATA_V2';
 
-const getTodayString = (): string => new Date().toISOString().slice(0, 10);
+export function getTodayString(date = new Date()): string {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+export function renewDailyMissions(state: SystemReawakenState): SystemReawakenState {
+  const today = getTodayString();
+  const dayChanged = state.player.lastActiveDate !== today;
+  const needsRenewal = (q: Quest) => q.isDaily && q.status === 'completed' &&
+    (q.completedAt ? getTodayString(new Date(q.completedAt)) < today : dayChanged);
+  if (!dayChanged && !state.quests.some(needsRenewal)) return state;
+  return {
+    ...state,
+    player: dayChanged ? { ...state.player, lastActiveDate: today, dungeonsClearedToday: 0, dungeonQuotaBonusClaimed: false } : state.player,
+    quests: state.quests.map(q => needsRenewal(q) ? {
+      ...q, status: 'available', completedAt: undefined, verification: undefined,
+      completionNotes: undefined, verificationTier: undefined, verificationStatus: undefined,
+      subtasks: (q.subtasks || []).map(task => ({ ...task, completed: false }))
+    } : q)
+  };
+}
 
 // ==========================================
 // DEFAULT GEAR & E-RING IMPLEMENTATION
@@ -943,7 +962,7 @@ export function saveGameState(state: SystemReawakenState): boolean {
 }
 
 export function exportBackupJSON(state: SystemReawakenState): void {
-  const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+  const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify({ ...state, cloudAccount: { ...state.cloudAccount, accessToken: undefined } }, null, 2));
   const downloadAnchor = document.createElement('a');
   downloadAnchor.setAttribute('href', dataStr);
   downloadAnchor.setAttribute('download', `system-reawaken-save-${getTodayString()}.json`);
