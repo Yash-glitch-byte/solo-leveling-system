@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -84,3 +85,13 @@ for (const file of filesToSync) {
 }
 
 console.log('[POSTBUILD] Repository root is fully prepared for fail-safe PWA WebAPK generation on GitHub Pages.');
+
+const releaseFiles = ['index.html', 'manifest.json', ...iconFiles,
+  ...fs.readdirSync(distAssets).sort().map(file => 'assets/' + file)];
+const fingerprint = createHash('sha256');
+for (const file of releaseFiles) fingerprint.update(file).update(fs.readFileSync(path.join(distDir, file)));
+const template = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
+fingerprint.update(template);
+const worker = template.replace('__BUILD_ID__', fingerprint.digest('hex').slice(0, 20))
+  .replace(/\/\* BUILD_ASSETS \*\/ \[[^\]]*\]/, JSON.stringify(releaseFiles.map(file => './' + file)));
+for (const folder of [distDir, rootDir]) fs.writeFileSync(path.join(folder, 'sw.js'), worker);
