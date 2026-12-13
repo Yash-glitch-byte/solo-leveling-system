@@ -15,7 +15,7 @@ interface DungeonViewProps {
 
 export const DungeonView: React.FC<DungeonViewProps> = ({
   dungeonTemplates,
-  activeDungeon,
+  activeDungeon: savedSession,
   player,
   onStartDungeon,
   onUpdateActiveDungeon,
@@ -30,50 +30,40 @@ export const DungeonView: React.FC<DungeonViewProps> = ({
   const [isVictoryModalOpen, setIsVictoryModalOpen] = useState<boolean>(false);
   const [isCheatWarningOpen, setIsCheatWarningOpen] = useState<boolean>(false);
 
-  const timerRef = useRef<number | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const fallbackStart = useRef(Date.now());
+  const anchor = savedSession?.lastUpdatedAt ?? savedSession?.startedAt ?? fallbackStart.current;
+  const delta = savedSession?.isRunning
+    ? Math.min(savedSession.remainingSeconds, Math.max(0, Math.floor((now - anchor) / 1000)))
+    : 0;
+  const activeDungeon = savedSession && {
+    ...savedSession,
+    remainingSeconds: savedSession.remainingSeconds - delta,
+    elapsedSeconds: savedSession.elapsedSeconds + delta,
+    lastUpdatedAt: anchor + delta * 1000
+  };
 
-  // Active Dungeon Timer Hook using timestamp deltas (survives tab suspension)
   useEffect(() => {
-    if (!activeDungeon || !activeDungeon.isRunning) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      return;
-    }
-
-    timerRef.current = window.setInterval(() => {
-      const now = Date.now();
-      const last = activeDungeon.lastUpdatedAt || now;
-      const deltaSec = Math.max(1, Math.floor((now - last) / 1000));
-
-      const newRemaining = Math.max(0, activeDungeon.remainingSeconds - deltaSec);
-      const newElapsed = activeDungeon.elapsedSeconds + deltaSec;
-
-      if (newRemaining <= 0) {
-        // Dungeon Cleared!
-        if (timerRef.current) clearInterval(timerRef.current);
-        soundEngine.playDungeonClear();
-        setIsVictoryModalOpen(true);
-        onUpdateActiveDungeon({
-          ...activeDungeon,
-          isRunning: false,
-          remainingSeconds: 0,
-          elapsedSeconds: newElapsed,
-          cleared: true,
-          lastUpdatedAt: now
-        });
-      } else {
-        onUpdateActiveDungeon({
-          ...activeDungeon,
-          remainingSeconds: newRemaining,
-          elapsedSeconds: newElapsed,
-          lastUpdatedAt: now
-        });
-      }
-    }, 1000);
-
+    if (!savedSession?.isRunning) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
     };
-  }, [activeDungeon, onUpdateActiveDungeon]);
+  }, [savedSession?.id, savedSession?.isRunning]);
+
+  useEffect(() => {
+    if (!savedSession?.isRunning || delta < savedSession.remainingSeconds) return;
+    soundEngine.playDungeonClear();
+    setIsVictoryModalOpen(true);
+    onUpdateActiveDungeon({
+      ...savedSession, isRunning: false, cleared: true, remainingSeconds: 0,
+      elapsedSeconds: savedSession.elapsedSeconds + delta, lastUpdatedAt: anchor + delta * 1000
+    });
+  }, [savedSession, delta, anchor, onUpdateActiveDungeon]);
 
   const handleLaunchTemplate = (tmpl: DungeonSession) => {
     soundEngine.playDungeonEnter();
