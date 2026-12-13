@@ -142,65 +142,36 @@ export async function syncWithCloud(
   }
 
   try {
-    // If a custom cloud endpoint (e.g. Supabase REST API) is provided:
-    if (account.endpointUrl && account.accessToken) {
-      const response = await fetch(`${account.endpointUrl}/rest/v1/hunter_saves?hunter_id=eq.${account.hunterId}`, {
-        method: 'GET',
-        headers: {
-          'apikey': account.accessToken,
-          'Authorization': `Bearer ${account.accessToken}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (response.ok) {
-        const rows = await response.json();
-        if (rows && rows.length > 0 && rows[0].save_data) {
-          const remoteState = rows[0].save_data as SystemReawakenState;
-          const merged = reconcileStates(currentState, remoteState);
-
-          // Write back merged save
-          await fetch(`${account.endpointUrl}/rest/v1/hunter_saves?hunter_id=eq.${account.hunterId}`, {
-            method: 'PATCH',
-            headers: {
-              'apikey': account.accessToken,
-              'Authorization': `Bearer ${account.accessToken}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              save_data: merged,
-              updated_at: new Date().toISOString()
-            })
-          });
-
-          return {
-            success: true,
-            mergedState: merged,
-            conflictResolved: true,
-            message: '✦ Cloud save synchronized successfully across devices.'
-          };
-        }
-      }
+    if (!account.endpointUrl || !account.accessToken) {
+      return { success: false, message: 'Configure your cloud endpoint and credentials to sync. Your progress is saved on this device.' };
     }
-
-    // Default: Mock simulated zero-latency cloud layer for testing
-    const simulatedCloudKey = `CLOUD_MOCK_${account.hunterId}`;
-    const rawCloud = localStorage.getItem(simulatedCloudKey);
-
-    let finalState = { ...currentState };
-    if (rawCloud) {
-      const cloudState = JSON.parse(rawCloud);
-      finalState = reconcileStates(currentState, cloudState);
-    }
-
-    localStorage.setItem(simulatedCloudKey, JSON.stringify(finalState));
-    finalState.syncStatus = 'synced';
-    finalState.cloudAccount.lastSyncedAt = new Date().toISOString();
-
+    const base = new URL(account.endpointUrl);
+    if (base.protocol !== 'https:') throw new Error('The cloud endpoint must use HTTPS.');
+    const table = new URL('rest/v1/hunter_saves', base.href.replace(/\/?$/, '/'));
+    const row = new URL(table);
+    row.searchParams.set('hunter_id', 'eq.' + account.hunterId);
+    const headers = {
+      apikey: account.accessToken,
+      Authorization: 'Bearer ' + account.accessToken,
+      'Content-Type': 'application/json'
+    };
+    const response = await fetch(row, { headers, cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not read cloud save (' + response.status + ').');
+    const rows = await response.json();
+    const merged = rows[0]?.save_data ? reconcileStates(currentState, rows[0].save_data) : currentState;
+    const now = new Date().toISOString();
+    const payload = { save_data: { ...merged, cloudAccount: { ...account, accessToken: undefined } }, updated_at: now };
+    const existing = rows.length > 0;
+    const write = await fetch(existing ? row : table, {
+      method: existing ? 'PATCH' : 'POST',
+      headers: { ...headers, Prefer: 'return=representation' },
+      body: JSON.stringify(existing ? payload : { ...payload, hunter_id: account.hunterId })
+    });
+    if (!write.ok || !(await write.json()).length) throw new Error('Cloud write was not confirmed.');
     return {
       success: true,
-      mergedState: finalState,
-      message: '✦ Hunter matrix synchronized to cloud vault.'
+      mergedState: { ...merged, syncStatus: 'synced', cloudAccount: { ...account, lastSyncedAt: now } },
+      message: 'Cloud save synchronized.'
     };
   } catch (err: any) {
     console.error('[SYNC ERROR]', err);
