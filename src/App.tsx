@@ -231,7 +231,8 @@ export const App: React.FC = () => {
               ...q,
               status: 'completed' as const,
               completedAt: new Date().toISOString(),
-              verificationTier: fullReward ? ('sensor_verified' as const) : ('self_reported' as const),
+              verificationTier: fullReward ? 'evidence_attached' : 'self_reported',
+              verificationStatus: fullReward ? 'supported' as const : 'self_reported' as const,
               completionNotes: proofDetails || q.completionNotes
             }
           : q
@@ -876,7 +877,8 @@ export const App: React.FC = () => {
   const handleSubmitBatchEvidence = (submission: BatchEvidenceSubmission) => {
     soundEngine.playLevelUp();
     const verifStatus = submission.status || submission.verificationTier || 'supported';
-    const selectedQuests = gameState.quests.filter(q => submission.questIds.includes(q.id));
+    const selectedQuests = gameState.quests.filter(q => q.status !== 'completed' && submission.questIds.includes(q.id));
+    if (!selectedQuests.length) return;
     let totalBatchXp = 0;
     selectedQuests.forEach(q => {
       const xpMult = (gameState.monarch.unlocked && gameState.monarch.authorityActive) ? 1.15 : 1.0;
@@ -918,7 +920,7 @@ export const App: React.FC = () => {
 
     setGameState(prev => {
       const updatedQuests = prev.quests.map(q => {
-        if (!submission.questIds.includes(q.id)) return q;
+        if (q.status === 'completed' || !submission.questIds.includes(q.id)) return q;
         return {
           ...q,
           status: 'completed' as const,
