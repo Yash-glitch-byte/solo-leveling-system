@@ -370,6 +370,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <input
                         type="checkbox"
                         checked={isDone}
+                        disabled={isDone}
                         onChange={() => onToggleQuest(quest.id)}
                         aria-label={quest.title}
                         className="hud-checkbox"
