@@ -18,8 +18,12 @@ async function request(path:string, init:RequestInit, token?:string) {
   return data;
 }
 function remember(next:Auth) { auth=next; expires=Date.now()+next.expires_in*1000; }
+const confirmationRedirect = '?redirect_to=' + encodeURIComponent(new URL('index.html', document.baseURI).href);
+export function resendConfirmation(email:string) {
+  return request('/auth/v1/resend' + confirmationRedirect, {method:'POST',body:JSON.stringify({type:'signup',email})});
+}
 export async function signIn(email:string,password:string,signup:boolean) {
-  const next = await request(signup ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password',
+  const next = await request(signup ? '/auth/v1/signup' + confirmationRedirect : '/auth/v1/token?grant_type=password',
     {method:'POST',body:JSON.stringify({email,password})});
   if (!next.access_token) return false;
   remember(next);
