@@ -21,7 +21,7 @@ const server = createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 let browser;
 try {
-  browser = await chromium.launch();
+  browser = await chromium.launch({ channel: 'chrome' });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:' + server.address().port + scope, { waitUntil: 'domcontentloaded' });
