@@ -110,9 +110,9 @@ export const QuestCombatVerificationModal: React.FC<QuestCombatVerificationModal
 
     soundEngine.playLevelUp();
     const proof = hasPhoto
-      ? `[Verified Photo Evidence Attached] ${isFitness ? 'Workout Execution Photo' : isCoding ? `Code: ${problemName || 'Algorithmic Problem'}` : 'Study Milestone'}`
+      ? `[Photo attached] ${isFitness ? 'Workout Execution Photo' : isCoding ? `Code: ${problemName || 'Algorithmic Problem'}` : 'Study Milestone'}`
       : isFitness 
-      ? `Completed 4/4 Sets (40 Reps Verified)`
+      ? `Completed 4/4 Sets (40 reps logged)`
       : isCoding
       ? `Problem: ${problemName.trim()} | Complexity: ${complexity.trim()} | Note: ${solutionNote.trim()}`
       : `Study Milestone: ${solutionNote.trim()}`;
@@ -200,7 +200,7 @@ export const QuestCombatVerificationModal: React.FC<QuestCombatVerificationModal
             </strong>
             {hasPhoto && (
               <span style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 800 }}>
-                ✓ PHOTO SCANNED & VERIFIED
+                ✓ PHOTO ATTACHED
               </span>
             )}
           </div>
@@ -318,7 +318,7 @@ export const QuestCombatVerificationModal: React.FC<QuestCombatVerificationModal
             </div>
             <p style={{ color: completedSets.length === 4 ? '#34d399' : '#7f9ebc', fontSize: '0.78rem', margin: 0, fontWeight: completedSets.length === 4 ? 700 : 400 }}>
               {completedSets.length === 4
-                ? '✦ All 4 workout sets logged! Physical proof verified.'
+                ? '✦ All 4 workout sets logged! Workout recorded.'
                 : '✦ Tap each set as you execute it. You must complete all 4 sets or upload a photo to claim full EXP.'}
             </p>
           </div>
@@ -452,7 +452,7 @@ export const QuestCombatVerificationModal: React.FC<QuestCombatVerificationModal
                 style={{ width: '100%', fontSize: '0.84rem', padding: '8px', background: 'rgba(6, 12, 26, 0.95)', border: '1px solid rgba(255, 170, 0, 0.4)', color: '#fff', borderRadius: '6px' }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px', fontSize: '0.72rem', color: humanReportText.trim().length >= 15 ? '#10b981' : '#f59e0b' }}>
-                <span>{humanReportText.trim().length >= 15 ? '✓ Verified Human Log' : 'Minimum 15 characters required'}</span>
+                <span>{humanReportText.trim().length >= 15 ? '✓ Activity logged' : 'Minimum 15 characters required'}</span>
                 <span>{humanReportText.trim().length}/15</span>
               </div>
             </div>
