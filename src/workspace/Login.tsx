@@ -1,9 +1,16 @@
 import React, {useState} from 'react';
-import {configured,signIn} from './cloud';
+import {configured,signIn,resendConfirmation} from './cloud';
+function confirmationMessage() {
+  const fields=new URLSearchParams(window.location.hash.slice(1));
+  if(!fields.has('access_token') && !fields.has('error')) return '';
+  history.replaceState(null,'',location.pathname+location.search);
+  return fields.has('error') ? 'This confirmation link could not be used. Try signing in or request a fresh email.' : 'Email confirmation received. Sign in to open your workspace.';
+}
+const initialMessage=confirmationMessage();
 export function Login({enter}:{enter:()=>void}) {
   const [signup, setSignup]=useState(false);
   const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState('');
+  const [message,setMessage]=useState(initialMessage);
   return <main className="welcome">
     <section className="welcome-art"><div className="landscape" aria-hidden="true"><i/><b/><em/></div>
       <div className="welcome-copy"><h1>A little focus.<br/>A little movement.</h1><p>Plan the day, study with your circle and see the work add up.</p></div>
@@ -19,6 +26,14 @@ export function Login({enter}:{enter:()=>void}) {
         <label>Email<input name="email" type="email" required autoComplete="email"/></label>
         <label>Password<input name="password" type="password" required minLength={signup?8:1} autoComplete={signup?'new-password':'current-password'}/></label>
         <button className="primary" disabled={!configured||busy}>{busy?'Connecting…':signup?'Create account':'Sign in'}</button>
+        {!signup && <button type="button" className="link" disabled={busy||!configured} onClick={async e=>{
+          const email=e.currentTarget.form?.elements.namedItem('email') as HTMLInputElement;
+          if(!email.reportValidity())return;
+          setBusy(true);
+          try{await resendConfirmation(email.value.trim());setMessage('If your account still needs confirmation, check your inbox for the newest email.');}
+          catch(err){setMessage(err instanceof Error?err.message:'Could not send confirmation.');}
+          finally{setBusy(false);}
+        }}>Resend confirmation email</button>}
       </form>
       {!configured && <p role="status">Cloud sign-in is awaiting project configuration.</p>}
       {message && <p role="status">{message}</p>}
