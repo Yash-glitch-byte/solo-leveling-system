@@ -1,13 +1,13 @@
 {
-  "name": "System Reawaken",
+  "name": "Reawaken",
   "short_name": "Reawaken",
-  "description": "Gamified dark fantasy self-improvement and habit quest system inspired by Solo Leveling.",
+  "description": "Tasks, movement and shared study sessions.",
   "start_url": "./index.html",
   "scope": "./",
   "id": "solo-leveling-the-system",
   "display": "standalone",
-  "background_color": "#03060d",
-  "theme_color": "#00d2ff",
+  "background_color": "#f7f6ef",
+  "theme_color": "#245743",
   "orientation": "portrait-primary",
   "icons": [
     {
