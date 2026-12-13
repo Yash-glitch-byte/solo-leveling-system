@@ -38,6 +38,36 @@ try {
   await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), update.evaluate(button => button.click())]);
   await page.waitForFunction(() => document.querySelector('#root')?.childElementCount);
   assert.equal(await update.count(), 0);
+
+  // Exercise the signed-in UI through its HTTP boundary using an isolated fixture.
+  const activities = [];
+  await page.route('https://workspace.example.test/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const cors = { 'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,PATCH,OPTIONS' };
+    if (req.method()==='OPTIONS') return route.fulfill({status:204,headers:cors});
+    let body = [];
+    if(path.startsWith('/auth/v1/token')) body={access_token:'fixture',refresh_token:'fixture',expires_in:3600};
+    if(path.endsWith('/daily_actions')){
+      if(req.method()==='POST')activities.push({...req.postDataJSON(),id:'test-action',done:false});
+      if(req.method()==='PATCH')Object.assign(activities[0],req.postDataJSON());
+      body=activities;
+    }
+    return route.fulfill({json:body,headers:cors});
+  });
+  await page.getByLabel('Email').fill('member@example.test');
+  await page.getByLabel('Password').fill('fixture-password');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByLabel('New activity').fill('Evening walk');
+  await page.getByLabel('Activity type').selectOption('Movement');
+  await page.getByRole('button',{name:'Add activity'}).click();
+  await page.getByRole('checkbox',{name:/Evening walk/}).check();
+  await page.getByRole('heading',{name:'1 of 1 complete'}).waitFor();
+  await page.getByRole('button',{name:'Progress',exact:true}).click();
+  assert.match(await page.getByRole('row',{name:/Today/}).innerText(),/Today\s+0\s+1\s+0 min/);
+  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('heading',{name:'Welcome back'}).waitFor();
 } finally {
   await browser?.close();
   server.closeAllConnections();

@@ -43,7 +43,7 @@ alter table public.study_sessions enable row level security;
 alter table public.study_visits enable row level security;
 revoke all on public.study_groups, public.study_members, public.daily_actions, public.study_sessions, public.study_visits from public, anon, authenticated;
 grant select on public.study_groups, public.study_members, public.daily_actions, public.study_sessions, public.study_visits to authenticated;
-grant insert(title,kind,planned_for), update(done), delete on public.daily_actions to authenticated;
+grant insert(title,kind,planned_for), update(done,planned_for), delete on public.daily_actions to authenticated;
 create policy own_memberships on public.study_members for select to authenticated using (user_id=auth.uid());
 create policy group_members on public.study_groups for select to authenticated using
   (exists(select 1 from public.study_members m where m.group_id=id and m.user_id=auth.uid()));

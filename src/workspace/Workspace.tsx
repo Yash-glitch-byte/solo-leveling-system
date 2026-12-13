@@ -36,7 +36,7 @@ function Desk({logout}:{logout:()=>void}) {
     const request=++sequence.current;
     const since=daysAgo(6);since.setHours(0,0,0,0);
     const [actions,circles,sessions,live] = await Promise.all([
-      db('daily_actions?select=*&planned_for=gte.'+day(since)+'&order=created_at'),
+      db('daily_actions?select=*&or=(done.eq.false,planned_for.gte.'+day(since)+')&order=created_at'),
       db('study_groups?select=*&order=name'),
       db('study_visits?select=id,joined_at,finished_at,study_sessions(id,group_id,ends_at)&or=(finished_at.is.null,finished_at.gte.'+encodeURIComponent(since.toISOString())+')'),
       db('study_sessions?select=id,group_id,ends_at&group_id=not.is.null&ends_at=gt.'+encodeURIComponent(new Date().toISOString()))
@@ -60,6 +60,7 @@ function Desk({logout}:{logout:()=>void}) {
     finally{lock.current=false;setBusy(false);}
   }
   const todays=tasks.filter(t=>t.planned_for===today);
+  const earlier=tasks.filter(t=>!t.done && t.planned_for<today);
   const count=todays.filter(t=>t.done).length;
   const focusToday=Math.round(visits.filter(v=>v.finished_at&&day(new Date(v.finished_at))===today).reduce((sum,v)=>sum+minutes(v),0));
   const seconds=active?Math.max(0,Math.ceil((Date.parse(active.study_sessions.ends_at)-now)/1000)):0;
@@ -70,7 +71,7 @@ function Desk({logout}:{logout:()=>void}) {
     return change(()=>db(join?'rpc/join_study_group':'rpc/create_study_group','POST',join?{invite_code:value}:{group_name:value}),join?'Circle joined.':'Circle created.',()=>form.reset());
   }
   return <div className="desk"><aside><nav aria-label="Workspace">{tabs.map(t=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>setTab(t)}>{t}</button>)}</nav>
-    <button className="link signout" onClick={async()=>{try{await signOut();}finally{logout();}}}>Sign out</button></aside>
+    <button className="link signout" onClick={async()=>{try{await signOut();}catch{/* In-memory credentials are cleared even when offline. */}finally{logout();}}}>Sign out</button></aside>
     <main className="content"><div className="eyeline">{new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'}).format(now)}</div>
     <h1>{tab==='Today'?'Your day':tab==='Focus'?'Focus studio':tab==='Circles'?'Study circles':'Your week'}</h1>
     {error && <div className="feedback" role="alert">{error} <button onClick={()=>reload().catch(e=>setError(e.message))}>Retry</button></div>}
@@ -84,7 +85,7 @@ function Desk({logout}:{logout:()=>void}) {
         <div className="row"><select aria-label="Activity type" value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option>Task</option><option>Movement</option></select><button disabled={busy} className="primary">Add activity</button></div>
       </form>
       {!todays.length && <p>Add one thing you want to finish today.</p>}
-      <ul>{todays.map(t=><li key={t.id}><label className={'check '+(t.done?'done':'')}><input type="checkbox" checked={t.done} disabled={busy} onChange={()=>change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{done:!t.done}),t.done?'Marked open.':'Completed. Your week is updated.')}/><span>{t.title}<small>{t.kind}</small></span></label></li>)}</ul></section>
+      <ul>{todays.map(t=><li key={t.id}><label className={'check '+(t.done?'done':'')}><input type="checkbox" checked={t.done} disabled={busy} onChange={()=>change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{done:!t.done}),t.done?'Marked open.':'Completed. Your week is updated.')}/><span>{t.title}<small>{t.kind}</small></span></label></li>)}</ul>{earlier.length>0 && <details><summary>Unfinished from earlier ({earlier.length})</summary><ul>{earlier.map(t=><li key={t.id}>{t.title} <button disabled={busy} onClick={()=>change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{planned_for:today}),'Moved to today.')}>Move to today</button></li>)}</ul></details>}</section>
       <section className="panel focus-tile"><h2>Focus session</h2><strong>{active?clock:focusToday+' min'}</strong><p>{active?'Current session':'Focused today'}</p><button className="primary" onClick={()=>setTab('Focus')}>{active?'Return to session':'Start focusing'}</button></section></div>
     </>}
     {tab==='Focus' && <section className="panel studio"><h2>{active?(groups.find(g=>g.id===active.study_sessions.group_id)?.name||'Solo session'):'Make time to focus'}</h2>
