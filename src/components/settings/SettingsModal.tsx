@@ -295,22 +295,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   setCheckingUpdate(true);
                   setUpdateStatus(null);
                   try {
-                    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-                      const reg = await navigator.serviceWorker.getRegistration();
-                      if (reg) await reg.update();
-                    }
-                    const res = await fetch('./version.json?t=' + Date.now());
-                    if (res.ok) {
-                      const data = await res.json();
-                      setCheckingUpdate(false);
-                      setUpdateStatus(`✓ System verified: Running ${data.protocol || 'v2.5.1'}. Combat engine is current.`);
-                    } else {
-                      setCheckingUpdate(false);
-                      setUpdateStatus('✓ System Core verified. Running on latest stable protocol.');
-                    }
+                    const reg = await navigator.serviceWorker?.getRegistration();
+                    if (!reg) throw new Error('Unavailable');
+                    await reg.update();
+                    setUpdateStatus(reg.waiting ? 'Update ready to install.' : reg.installing ? 'Downloading update…' : 'No new update found.');
                   } catch {
+                    setUpdateStatus('Could not check for updates. Reconnect and try again.');
+                  } finally {
                     setCheckingUpdate(false);
-                    setUpdateStatus('✓ System verified. Operating on latest local protocol.');
                   }
                 }}
                 disabled={checkingUpdate}
