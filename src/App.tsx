@@ -14,7 +14,7 @@ import {
   BatchEvidenceSubmission,
   PlayerPrivacySettings
 } from './types';
-import { loadGameState, saveGameState } from './storage';
+import { getTodayString, loadGameState, renewDailyMissions, saveGameState } from './storage';
 import { processXpGain, LevelUpResult } from './game/progression';
 import { soundEngine } from './game/sound';
 
@@ -44,7 +44,7 @@ import { VoiceCompanionView } from './components/voice/VoiceCompanionView';
 import { BatchEvidenceModal } from './components/verification/BatchEvidenceModal';
 
 export const App: React.FC = () => {
-  const [gameState, setGameState] = useState<SystemReawakenState>(() => loadGameState());
+  const [gameState, setGameState] = useState<SystemReawakenState>(() => renewDailyMissions(loadGameState()));
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isCreateQuestOpen, setIsCreateQuestOpen] = useState<boolean>(false);
@@ -81,6 +81,16 @@ export const App: React.FC = () => {
       }
     }
   };
+
+  useEffect(() => {
+    const refresh = () => setGameState(renewDailyMissions);
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   // Auto-save on every state change
   useEffect(() => {
@@ -182,26 +192,13 @@ export const App: React.FC = () => {
     if (quest.status !== 'completed') {
       soundEngine.playPing();
       setVerifyingQuest(quest);
-    } else {
-      // Revert completed status
-      soundEngine.playPing();
-      setGameState(prev => ({
-        ...prev,
-        quests: prev.quests.map(q =>
-          q.id === questId ? { ...q, status: 'available' as const, completedAt: undefined } : q
-        ),
-        player: {
-          ...prev.player,
-          currentXp: Math.max(0, prev.player.currentXp - quest.xpReward)
-        }
-      }));
     }
   };
 
   // Verified Quest Completion with Voice Announcement
   const handleVerifyAndCompleteQuest = (questId: string, fullReward: boolean, proofDetails?: string) => {
     const quest = gameState.quests.find(q => q.id === questId);
-    if (!quest) return;
+    if (!quest || quest.status === 'completed') return;
 
     soundEngine.playQuestComplete();
 
@@ -225,7 +222,7 @@ export const App: React.FC = () => {
       setLootRewardSource(quest.title);
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getTodayString();
 
     setGameState(prev => {
       const updatedQuests = prev.quests.map(q =>
@@ -364,7 +361,7 @@ export const App: React.FC = () => {
 
     setLootRewardSource(session.name || 'Instant Dungeon Chamber');
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getTodayString();
     const sessionMins = Math.floor(session.elapsedSeconds / 60) || session.durationMinutes;
 
     setGameState(prev => {
@@ -1211,7 +1208,7 @@ export const App: React.FC = () => {
           settings={gameState.settings}
           updateSettings={handleUpdateSettings}
           fullState={gameState}
-          onRestoreState={restored => setGameState(restored)}
+          onRestoreState={restored => setGameState(renewDailyMissions(restored))}
           onRecalibrateProgress={handleRecalibrateProgress}
           onClose={() => setIsSettingsOpen(false)}
           updateAvailable={updateAvailable}
