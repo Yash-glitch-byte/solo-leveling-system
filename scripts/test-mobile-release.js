@@ -61,7 +61,7 @@ try {
   await page.getByLabel('New activity').fill('Evening walk');
   await page.getByLabel('Activity type').selectOption('Movement');
   await page.getByRole('button',{name:'Add activity'}).click();
-  await page.getByRole('checkbox',{name:/Evening walk/}).check();
+  await page.getByRole('checkbox',{name:/Evening walk/}).click();
   await page.getByRole('heading',{name:'1 of 1 complete'}).waitFor();
   await page.getByRole('button',{name:'Progress',exact:true}).click();
   assert.match(await page.getByRole('row',{name:/Today/}).innerText(),/Today\s+0\s+1\s+0 min/);
