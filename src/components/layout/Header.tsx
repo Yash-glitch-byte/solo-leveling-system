@@ -97,9 +97,9 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="system-header">
       {/* Update Available Notification Banner */}
       {updateAvailable && (
-        <div className="update-notification-banner" onClick={onApplyUpdate} role="button" tabIndex={0}>
-          <span>✦ NEW SYSTEM REAWAKEN UPDATE AVAILABLE — TAP TO RELOAD ✦</span>
-        </div>
+        <button type="button" className="update-notification-banner" onClick={onApplyUpdate}>
+          Update ready · Restart to apply
+        </button>
       )}
 
       {/* Top Banner Row */}
