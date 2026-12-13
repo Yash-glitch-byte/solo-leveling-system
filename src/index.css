@@ -2710,3 +2710,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+.install-sheet { width: min(90vw, 28rem); max-height: 85dvh; overflow: auto; padding: 1.5rem; margin: auto; color: #edf9ff; background: #0c1826; border: 1px solid #365568; border-radius: 16px; }
+.install-sheet::backdrop { background: rgb(2 5 10 / 80%); }
+.install-sheet img { border-radius: 14px; }
+.install-sheet p { margin: 1rem 0; line-height: 1.55; }
+.install-sheet button { min-height: 44px; margin: .35rem .5rem .35rem 0; }
