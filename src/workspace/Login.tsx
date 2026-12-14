@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {Sprite} from './Expedition';
 import {configured,signIn,resendConfirmation} from './cloud';
 function confirmationMessage() {
   const fields=new URLSearchParams(window.location.hash.slice(1));
@@ -12,8 +13,8 @@ export function Login({enter}:{enter:()=>void}) {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState(initialMessage);
   return <main className="welcome">
-    <section className="welcome-art"><div className="landscape" aria-hidden="true"><i/><b/><em/></div>
-      <div className="welcome-copy"><h1>A little focus.<br/>A little movement.</h1><p>Plan the day, study with your circle and see the work add up.</p></div>
+    <section className="welcome-art"><div className="pixel-field" aria-hidden="true"><Sprite kind="beacon"/><Sprite kind="ranger"/></div>
+      <div className="welcome-copy"><h1>Your next<br/>expedition.</h1><p>Complete a real task. Equip your ranger. Take on the Copper Warden with your crew.</p></div>
     </section>
     <section className="login-card"><h2>{signup?'Create your account':'Welcome back'}</h2>
       <p>Your plans and sessions stay in your cloud account.</p>

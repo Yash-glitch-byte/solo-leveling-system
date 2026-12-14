@@ -1,11 +1,12 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {db,signOut} from './cloud';
+import {Expedition,ExpeditionState} from './Expedition';
 import {Install} from './Install';
 import {Login} from './Login';
 import {ReleaseBar} from './ReleaseBar';
 import './workspace.css';
 
-type Tab='Today'|'Focus'|'Circles'|'Progress';
+type Tab='Quests'|'Avatar'|'Arena'|'Settings'|'Today'|'Focus'|'Circles'|'Progress';
 type Action={id:string;title:string;kind:'Task'|'Movement';done:boolean;planned_for:string};
 type Group={id:string;name:string;invite:string};
 type Room={id:string;group_id:string|null;ends_at:string};
@@ -13,7 +14,7 @@ type Visit={id:string;joined_at:string;finished_at:string|null;study_sessions:Ro
 function day(date:Date) {return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');}
 function daysAgo(n:number){const date=new Date();date.setDate(date.getDate()-n);return date;}
 function minutes(v:Visit){return v.finished_at?Math.max(0,(Date.parse(v.finished_at)-Date.parse(v.joined_at))/60000):0;}
-const tabs:Tab[]=['Today','Focus','Circles','Progress'];
+const tabs:Tab[]=['Today','Focus','Circles','Progress','Quests','Avatar','Arena','Settings'];
 
 function Desk({logout}:{logout:()=>void}) {
   const [sound,setSound]=useState(true);
@@ -54,6 +55,10 @@ function Desk({logout}:{logout:()=>void}) {
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
   const sequence=useRef(0);
+  const [expedition,setExpedition]=useState<ExpeditionState|null>(null);
+  const [effort,setEffort]=useState('standard');
+  const [repeat,setRepeat]=useState('once');
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [kind,setKind]=useState<'Task'|'Movement'>('Task');
   const [duration,setDuration]=useState(25);
   const [room,setRoom]=useState('');
@@ -62,6 +67,7 @@ function Desk({logout}:{logout:()=>void}) {
   const reload=useCallback(async()=>{
     const request=++sequence.current;
     const since=daysAgo(6);since.setHours(0,0,0,0);
+    const game=await db('rpc/trail_command','POST',{command:'state',args:{timezone:zone}});
     const [actions,circles,sessions,live] = await Promise.all([
       db('daily_actions?select=*&or=(done.eq.false,planned_for.gte.'+day(since)+')&order=created_at'),
       db('study_groups?select=*&order=name'),
@@ -69,7 +75,7 @@ function Desk({logout}:{logout:()=>void}) {
       db('study_sessions?select=id,group_id,ends_at&group_id=not.is.null&ends_at=gt.'+encodeURIComponent(new Date().toISOString()))
     ]);
     if(request!==sequence.current)return;
-    setTasks(actions);setGroups(circles);setVisits(sessions);setRooms(live);setReady(true);setError('');
+    setExpedition(game);setTasks(actions);setGroups(circles);setVisits(sessions);setRooms(live);setReady(true);setError('');
   },[]);
   useEffect(()=>{
     const refresh=()=>{if(!document.hidden)reload().catch(e=>setError(e.message));};
@@ -86,6 +92,7 @@ function Desk({logout}:{logout:()=>void}) {
     catch(e){setError(e instanceof Error?e.message:'Could not reach the cloud. Refresh before retrying.');}
     finally{lock.current=false;setBusy(false);}
   }
+  const send=(command:string,args:Record<string,unknown>={})=>change(()=>db('rpc/trail_command','POST',{command,args:{...args,timezone:zone}}),'Expedition updated.');
   const todays=tasks.filter(t=>t.planned_for===today);
   const earlier=tasks.filter(t=>!t.done && t.planned_for<today);
   const count=todays.filter(t=>t.done).length;
@@ -102,7 +109,7 @@ function Desk({logout}:{logout:()=>void}) {
     <button className="link" aria-pressed={sound} onClick={()=>setSound(!sound)}>Completion sound {sound?'on':'off'}</button>
     <button className="link signout" onClick={async()=>{try{await signOut();}catch{/* In-memory credentials are cleared even when offline. */}finally{logout();}}}>Sign out</button></aside>
     <main className="content"><div className="eyeline">{new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'}).format(now)}</div>
-    <h1>{tab==='Today'?'Your day':tab==='Focus'?'Focus studio':tab==='Circles'?'Study circles':'Your week'}</h1>
+    <h1>{tab==='Today'?'Your day':tab==='Focus'?'Focus studio':tab==='Circles'?'Study circles':tab==='Progress'?'Your week':tab==='Arena'?'Boss arena':tab}</h1>
     {guide!==null && <section className="panel" aria-label="Quick tour"><small>Step {guide+1} of 4</small><h2>{lessons[guide][0]}</h2><p>{lessons[guide][1]}</p><div className="row">
       {guide>0&&<button onClick={()=>{setTab(tabs[guide-1]);setGuide(guide-1);}}>Back</button>}
       <button className="primary" onClick={()=>{if(guide===3){setGuide(null);setTab('Today');}else{setTab(tabs[guide+1]);setGuide(guide+1);}}}>{guide===3?'Return to my day':'Next step'}</button>
@@ -110,15 +117,18 @@ function Desk({logout}:{logout:()=>void}) {
     {error && <div className="feedback" role="alert">{error} <button onClick={()=>reload().catch(e=>setError(e.message))}>Retry</button></div>}
     {notice && <p role="status">{notice}</p>}
     {!ready ? <p aria-live="polite">Loading your workspace…</p> : <>
+    {expedition&&['Today','Arena','Quests','Avatar','Settings'].includes(tab)&&<Expedition state={expedition} view={tab} groups={groups} send={send} busy={busy}/>}
     {tab==='Today' && <>
       <section className="day-hero"><div className="landscape" aria-hidden="true"><i/><b/><em/></div><div className="hero-copy"><span>Today’s plan</span><h2>{count} of {todays.length} complete</h2><progress value={count} max={todays.length||1} aria-label="Today’s completed activities"/></div></section>
+      {expedition?.receipt&&<p className="receipt">Last reward · +{expedition.receipt.xp} XP · +{expedition.receipt.hp} HP · +{expedition.receipt.gold} gold · {expedition.receipt.damage} boss damage</p>}
       <div className="paired"><section className="panel"><h2>Daily list</h2>
-      <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const title=String(new FormData(form).get('title')).trim();if(title)change(()=>db('daily_actions','POST',{title,kind,planned_for:today}),'Added to your day.',()=>form.reset());}}>
+      <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const title=String(new FormData(form).get('title')).trim();if(title)change(()=>repeat==='once'?db('daily_actions','POST',{title,kind,effort,planned_for:today}):db('rpc/trail_command','POST',{command:'habit',args:{title,kind,effort,timezone:zone,weekdays:repeat==='daily'?127:1<<new Date().getDay()}}),'Added to your day.',()=>form.reset());}}>
         <label>New activity<input name="title" placeholder={kind==='Task'?'e.g. Revise linked lists':'e.g. Walk for 15 minutes'} maxLength={120} required/></label>
+        <div className="row"><label>Effort<select value={effort} onChange={e=>setEffort(e.target.value)}><option value="easy">Easy · 8 XP</option><option value="standard">Standard · 18 XP</option><option value="hard">Hard · 32 XP</option></select></label><label>Repeat<select value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly on this weekday</option></select></label></div>
         <div className="row"><select aria-label="Activity type" value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option>Task</option><option>Movement</option></select><button disabled={busy} className="primary">Add activity</button></div>
       </form>
       {!todays.length && <p>Add one thing you want to finish today.</p>}
-      <ul>{todays.map(t=><li key={t.id}><label className={'check '+(t.done?'done':'')}><input type="checkbox" checked={t.done} disabled={busy} onChange={()=>{const cue=t.done?undefined:completionCue();void change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{done:!t.done}),t.done?'Marked open.':'Completed. Your week is updated.',cue);}}/><span>{t.title}<small>{t.kind}</small></span></label></li>)}</ul>{earlier.length>0 && <details><summary>Unfinished from earlier ({earlier.length})</summary><ul>{earlier.map(t=><li key={t.id}>{t.title} <button disabled={busy} onClick={()=>change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{planned_for:today}),'Moved to today.')}>Move to today</button></li>)}</ul></details>}</section>
+      <ul>{todays.map(t=><li key={t.id}><label className={'check '+(t.done?'done':'')}><input type="checkbox" checked={t.done} disabled={busy||t.done} onChange={()=>{const cue=t.done?undefined:completionCue();void change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{done:!t.done}),t.done?'Marked open.':'Completed. Your week is updated.',cue);}}/><span>{t.title}<small>{t.kind}</small></span></label></li>)}</ul>{earlier.length>0 && <details><summary>Unfinished from earlier ({earlier.length})</summary><ul>{earlier.map(t=><li key={t.id}>{t.title} <button disabled={busy} onClick={()=>change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{planned_for:today}),'Moved to today.')}>Move to today</button></li>)}</ul></details>}</section>
       <section className="panel focus-tile"><h2>Focus session</h2><strong>{active?clock:focusToday+' min'}</strong><p>{active?'Current session':'Focused today'}</p><button className="primary" onClick={()=>setTab('Focus')}>{active?'Return to session':'Start focusing'}</button></section></div>
     </>}
     {tab==='Focus' && <section className="panel studio"><h2>{active?(groups.find(g=>g.id===active.study_sessions.group_id)?.name||'Solo session'):'Make time to focus'}</h2>
@@ -141,5 +151,5 @@ function Desk({logout}:{logout:()=>void}) {
 }
 export function Workspace(){
   const [signed,setSigned]=useState(false);
-  return <><header className="brand"><span aria-hidden="true" className="mark">r</span> Reawaken<Install/></header><ReleaseBar/>{signed?<Desk logout={()=>setSigned(false)}/>:<Login enter={()=>setSigned(true)}/>}</>;
+  return <><header className="brand"><span aria-hidden="true" className="mark">r</span> Reawaken · Waypost<Install/></header><ReleaseBar/>{signed?<Desk logout={()=>setSigned(false)}/>:<Login enter={()=>setSigned(true)}/>}</>;
 }

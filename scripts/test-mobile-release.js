@@ -48,6 +48,7 @@ try {
     if (req.method()==='OPTIONS') return route.fulfill({status:204,headers:cors});
     let body = [];
     if(path.startsWith('/auth/v1/token')) body={access_token:'fixture',refresh_token:'fixture',expires_in:3600};
+    if(path.endsWith('/trail_command'))body={hero:{xp:0,hp:100,gold:0,blade:0,completed:0,quest_start:null},clears:0,habits:[],battles:[],receipt:null};
     if(path.endsWith('/daily_actions')){
       if(req.method()==='POST')activities.push({...req.postDataJSON(),id:'test-action',done:false});
       if(req.method()==='PATCH')Object.assign(activities[0],req.postDataJSON());
