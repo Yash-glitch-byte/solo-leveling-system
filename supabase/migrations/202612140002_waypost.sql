@@ -26,6 +26,7 @@ create table public.trail_habits (
  effort text not null check(effort in ('easy','standard','hard')), kind text not null check(kind in ('Movement','Task')), weekdays integer not null check(weekdays between 1 and 127),
  next_date date not null, enabled boolean not null default true
 );
+alter table public.daily_actions add column skipped boolean not null default false;
 alter table public.daily_actions add column habit_id uuid references public.trail_habits on delete set null;
 create unique index trail_habit_date on public.daily_actions(habit_id,planned_for) where habit_id is not null;
 create table public.trail_misses(player uuid references auth.users on delete cascade, habit uuid references public.trail_habits on delete cascade, day date, loss integer not null, primary key(habit,day));
@@ -47,6 +48,8 @@ begin
  insert into trail_heroes(user_id) values(new.user_id) on conflict do nothing;
  select * into strict h from trail_heroes where user_id=new.user_id for update;
  d:=(now() at time zone h.tz)::date;
+ if new.skipped then raise exception 'Activity was skipped'; end if;
+ if new.planned_for=d-1 and now()<((d+time '02:00') at time zone h.tz) then d:=d-1; end if;
  if new.planned_for<>d then raise exception 'Move the activity to today first'; end if;
  select count(*) into n from trail_rewards where player=h.user_id and earned_day=d and xp>0;
  if n<8 then
@@ -92,6 +95,10 @@ begin
  when 'equip' then update trail_heroes set equipped=(args->>'enabled')::boolean where user_id=u;
  when 'settings' then
   update trail_heroes set palette=coalesce(args->>'palette',palette),damage_from=case when args ? 'damage' then case when (args->>'damage')::boolean then now() else null end else damage_from end where user_id=u;
+ when 'skip' then update daily_actions set skipped=true where id=(args->>'id')::uuid and user_id=u and not done;
+ when 'rename' then
+  if length(trim(args->>'title')) not between 1 and 120 then raise exception 'Title must be 1–120 characters'; end if;
+  update daily_actions set title=trim(args->>'title') where id=(args->>'id')::uuid and user_id=u and not done;
  when 'habit' then
   insert into trail_habits(player,title,effort,kind,weekdays,next_date) values(u,args->>'title',args->>'effort',args->>'kind',(args->>'weekdays')::integer,today);
  when 'archive' then update trail_habits set enabled=false where player=u and id=(args->>'id')::uuid;
@@ -131,7 +138,7 @@ begin
  end loop;
  if h.damage_from is not null then
   for habit in select t.* from trail_habits t join daily_actions a on a.habit_id=t.id
-    where t.player=u and t.enabled and a.planned_for=today-1 and not a.done
+    where t.player=u and t.enabled and a.planned_for=today-1 and not a.done and not a.skipped
     and a.created_at>=h.damage_from and now()>=((today+time '02:00') at time zone h.tz)
     and not exists(select from trail_misses m where m.habit=t.id and m.day=today-1) loop
    select least(2,h.hp-1,6-coalesce(sum(m.loss),0)) into loss from trail_misses m where player=u and day=today-1;

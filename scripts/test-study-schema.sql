@@ -38,3 +38,21 @@ do $$ declare game jsonb; begin
  game:=public.trail_command('state');
  if (game->'hero'->>'xp')::int<>18 or (game->'battles'->0->>'hp')::int<>54 then raise exception 'Incorrect award %',game; end if;
 end $$;
+
+update public.daily_actions set done=true where title='Read';
+insert into public.daily_actions(title,kind,planned_for) select 'practice '||i,'Task',current_date from generate_series(1,9) i;
+update public.daily_actions set done=true where title like 'practice %';
+do $$ declare game jsonb; begin
+ game:=public.trail_command('state');
+ if (game->'hero'->>'xp')::int<>144 or (game->'hero'->>'blade')::int<>1 then raise exception 'Quest or cap failed'; end if;
+end $$;
+select public.trail_command('leave',jsonb_build_object('id',public.trail_command('state')->'battles'->0->>'id'));
+select public.trail_command('create',jsonb_build_object('room',:'gid'));
+select public.trail_command('state')->'battles'->0->>'id' as battle_id \gset
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+select public.trail_command('join',jsonb_build_object('id',:'battle_id'));
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+select public.trail_command('start',jsonb_build_object('id',:'battle_id'));
+do $$ begin
+ if (public.trail_command('state')->'battles'->0->>'maximum')::int<>120 then raise exception 'Team scaling failed'; end if;
+end $$;

@@ -19,3 +19,5 @@ input,select,button,.primary{border-radius:3px}.primary{background:#eac07d;color
 .sprite{width:96px;display:grid;grid-template-columns:repeat(16,1fr);grid-auto-rows:6px;flex:none}.sprite i{display:block}.pixel-field .sprite{position:absolute;bottom:1.5rem;right:12%}.pixel-field .beacon{right:40%;bottom:2.4rem}
 .trail-status{display:flex;align-items:center;gap:1.25rem;background:#2b3f31;border:2px solid #73856e;padding:1rem}.trail-status strong,.receipt{color:#f4d596}.trail-status progress,.panel progress{width:100%;accent-color:#e4ae67}.feedback,.install-sheet{color:#213424}.install p{color:#d8e2d7}.desk aside nav{flex-wrap:wrap}
 @media(max-width:740px){.welcome-art{min-height:310px}.welcome-copy{padding-bottom:6rem}.desk aside nav{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}.desk nav button{text-align:center;padding:.35rem .1rem}.pixel-field .sprite{bottom:.5rem}}
+
+.login-card input,.panel input,.panel select{color:#223729}.login-card,.panel{color:#eef0da}.hero-copy h2,.welcome-copy h1{color:#fff1d5}

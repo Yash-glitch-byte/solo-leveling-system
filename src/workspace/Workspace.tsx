@@ -7,7 +7,7 @@ import {ReleaseBar} from './ReleaseBar';
 import './workspace.css';
 
 type Tab='Quests'|'Avatar'|'Arena'|'Settings'|'Today'|'Focus'|'Circles'|'Progress';
-type Action={id:string;title:string;kind:'Task'|'Movement';done:boolean;planned_for:string};
+type Action={id:string;title:string;kind:'Task'|'Movement';done:boolean;skipped?:boolean;planned_for:string};
 type Group={id:string;name:string;invite:string};
 type Room={id:string;group_id:string|null;ends_at:string};
 type Visit={id:string;joined_at:string;finished_at:string|null;study_sessions:Room};
@@ -39,7 +39,7 @@ function Desk({logout}:{logout:()=>void}) {
   }
   const [guide,setGuide]=useState<number|null>(null);
   const lessons=[
-    ['Plan one concrete action','In Today, enter “Solve one array problem”. Choose Task and tap Add activity. For a walk or workout, choose Movement. Tick the box when you finish.'],
+    ['Prepare your ranger','Accept First light in Quests and start a solo expedition in Arena. In Today, enter “Solve one array problem”. Choose Task and tap Add activity. For a walk or workout, choose Movement. Tick the box when you finish.'],
     ['Give one task your attention','In Focus, choose Just me and a duration. Start the timer. Finish early or save at the end. Your week credits the time you actually spent, up to the scheduled end.'],
     ['Study with a partner','In Circles, create a circle and share its invite code privately. Your partner can join with the code. Choose Study together to use the same timer. Each member saves their own time.'],
     ['Read your week','Progress shows completed activities by planned day and focus minutes by finish day. A checked walk adds one movement activity. A saved 15-minute session adds 15 focus minutes. Compare days to see which routines you repeat.']
@@ -93,8 +93,8 @@ function Desk({logout}:{logout:()=>void}) {
     finally{lock.current=false;setBusy(false);}
   }
   const send=(command:string,args:Record<string,unknown>={})=>change(()=>db('rpc/trail_command','POST',{command,args:{...args,timezone:zone}}),'Expedition updated.');
-  const todays=tasks.filter(t=>t.planned_for===today);
-  const earlier=tasks.filter(t=>!t.done && t.planned_for<today);
+  const todays=tasks.filter(t=>!t.skipped && t.planned_for===today);
+  const earlier=tasks.filter(t=>!t.skipped&&!t.done && t.planned_for<today);
   const count=todays.filter(t=>t.done).length;
   const focusToday=Math.round(visits.filter(v=>v.finished_at&&day(new Date(v.finished_at))===today).reduce((sum,v)=>sum+minutes(v),0));
   const seconds=active?Math.max(0,Math.ceil((Date.parse(active.study_sessions.ends_at)-now)/1000)):0;
@@ -128,7 +128,7 @@ function Desk({logout}:{logout:()=>void}) {
         <div className="row"><select aria-label="Activity type" value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option>Task</option><option>Movement</option></select><button disabled={busy} className="primary">Add activity</button></div>
       </form>
       {!todays.length && <p>Add one thing you want to finish today.</p>}
-      <ul>{todays.map(t=><li key={t.id}><label className={'check '+(t.done?'done':'')}><input type="checkbox" checked={t.done} disabled={busy||t.done} onChange={()=>{const cue=t.done?undefined:completionCue();void change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{done:!t.done}),t.done?'Marked open.':'Completed. Your week is updated.',cue);}}/><span>{t.title}<small>{t.kind}</small></span></label></li>)}</ul>{earlier.length>0 && <details><summary>Unfinished from earlier ({earlier.length})</summary><ul>{earlier.map(t=><li key={t.id}>{t.title} <button disabled={busy} onClick={()=>change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{planned_for:today}),'Moved to today.')}>Move to today</button></li>)}</ul></details>}</section>
+      <ul>{todays.map(t=><li key={t.id}><label className={'check '+(t.done?'done':'')}><input type="checkbox" checked={t.done} disabled={busy||t.done} onChange={()=>{const cue=t.done?undefined:completionCue();void change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{done:!t.done}),t.done?'Marked open.':'Completed. Your week is updated.',cue);}}/><span>{t.title}<small>{t.kind}</small></span></label>{!t.done&&<details><summary>Activity options</summary><form onSubmit={e=>{e.preventDefault();send('rename',{id:t.id,title:String(new FormData(e.currentTarget).get('name')).trim()});}}><label>Activity title<input name="name" defaultValue={t.title} required maxLength={120}/></label><button disabled={busy}>Save title</button></form><button disabled={busy} onClick={()=>send('skip',{id:t.id})}>Skip without penalty</button></details>}</li>)}</ul>{earlier.length>0 && <details><summary>Unfinished from earlier ({earlier.length})</summary><ul>{earlier.map(t=><li key={t.id}>{t.title} <button disabled={busy} onClick={()=>change(()=>db('daily_actions?id=eq.'+t.id,'PATCH',{planned_for:today}),'Moved to today.')}>Move to today</button> <button disabled={busy} onClick={()=>send('skip',{id:t.id})}>Skip</button></li>)}</ul></details>}</section>
       <section className="panel focus-tile"><h2>Focus session</h2><strong>{active?clock:focusToday+' min'}</strong><p>{active?'Current session':'Focused today'}</p><button className="primary" onClick={()=>setTab('Focus')}>{active?'Return to session':'Start focusing'}</button></section></div>
     </>}
     {tab==='Focus' && <section className="panel studio"><h2>{active?(groups.find(g=>g.id===active.study_sessions.group_id)?.name||'Solo session'):'Make time to focus'}</h2>
