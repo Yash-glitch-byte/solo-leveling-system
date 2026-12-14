@@ -44,3 +44,10 @@ export async function signOut() {
   try { if(auth) await request('/auth/v1/logout?scope=local',{method:'POST'},auth.access_token); }
   finally { clearSession(); }
 }
+
+export function requestReset(email:string) {
+  return request('/auth/v1/recover'+confirmationRedirect,{method:'POST',body:JSON.stringify({email})});
+}
+export function changeRecoveredPassword(token:string,password:string) {
+  return request('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})},token);
+}

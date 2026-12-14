@@ -1,13 +1,13 @@
 {
-  "name": "Reawaken",
+  "name": "Reawaken · Waypost",
   "short_name": "Reawaken",
-  "description": "Tasks, movement and shared study sessions.",
+  "description": "A pixel-art task planner with solo and team expeditions.",
   "start_url": "./index.html",
   "scope": "./",
   "id": "solo-leveling-the-system",
   "display": "standalone",
-  "background_color": "#f7f6ef",
-  "theme_color": "#245743",
+  "background_color": "#19261f",
+  "theme_color": "#19261f",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -21,3 +21,5 @@ input,select,button,.primary{border-radius:3px}.primary{background:#eac07d;color
 @media(max-width:740px){.welcome-art{min-height:310px}.welcome-copy{padding-bottom:6rem}.desk aside nav{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}.desk nav button{text-align:center;padding:.35rem .1rem}.pixel-field .sprite{bottom:.5rem}}
 
 .login-card input,.panel input,.panel select{color:#223729}.login-card,.panel{color:#eef0da}.hero-copy h2,.welcome-copy h1{color:#fff1d5}
+
+.practice{display:grid;gap:.65rem;padding:1rem 0}.login-card summary{cursor:pointer;min-height:44px;padding-top:.75rem}.choices{flex-wrap:wrap}fieldset{min-width:0;border:1px solid var(--line)}

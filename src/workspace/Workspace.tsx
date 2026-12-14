@@ -57,6 +57,7 @@ function Desk({logout}:{logout:()=>void}) {
   const sequence=useRef(0);
   const [expedition,setExpedition]=useState<ExpeditionState|null>(null);
   const [effort,setEffort]=useState('standard');
+  const [weekMask,setWeekMask]=useState(1<<new Date().getDay());
   const [repeat,setRepeat]=useState('once');
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [kind,setKind]=useState<'Task'|'Movement'>('Task');
@@ -122,9 +123,10 @@ function Desk({logout}:{logout:()=>void}) {
       <section className="day-hero"><div className="landscape" aria-hidden="true"><i/><b/><em/></div><div className="hero-copy"><span>Today’s plan</span><h2>{count} of {todays.length} complete</h2><progress value={count} max={todays.length||1} aria-label="Today’s completed activities"/></div></section>
       {expedition?.receipt&&<p className="receipt">Last reward · +{expedition.receipt.xp} XP · +{expedition.receipt.hp} HP · +{expedition.receipt.gold} gold · {expedition.receipt.damage} boss damage</p>}
       <div className="paired"><section className="panel"><h2>Daily list</h2>
-      <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const title=String(new FormData(form).get('title')).trim();if(title)change(()=>repeat==='once'?db('daily_actions','POST',{title,kind,effort,planned_for:today}):db('rpc/trail_command','POST',{command:'habit',args:{title,kind,effort,timezone:zone,weekdays:repeat==='daily'?127:1<<new Date().getDay()}}),'Added to your day.',()=>form.reset());}}>
+      <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const title=String(new FormData(form).get('title')).trim();if(title)change(()=>repeat==='once'?db('daily_actions','POST',{title,kind,effort,planned_for:today}):db('rpc/trail_command','POST',{command:'habit',args:{title,kind,effort,timezone:zone,weekdays:repeat==='daily'?127:weekMask}}),'Added to your day.',()=>form.reset());}}>
         <label>New activity<input name="title" placeholder={kind==='Task'?'e.g. Revise linked lists':'e.g. Walk for 15 minutes'} maxLength={120} required/></label>
-        <div className="row"><label>Effort<select value={effort} onChange={e=>setEffort(e.target.value)}><option value="easy">Easy · 8 XP</option><option value="standard">Standard · 18 XP</option><option value="hard">Hard · 32 XP</option></select></label><label>Repeat<select value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly on this weekday</option></select></label></div>
+        <div className="row"><label>Effort<select value={effort} onChange={e=>setEffort(e.target.value)}><option value="easy">Easy · 8 XP</option><option value="standard">Standard · 18 XP</option><option value="hard">Hard · 32 XP</option></select></label><label>Repeat<select value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly on selected days</option></select></label></div>
+        {repeat==='weekly'&&<fieldset><legend>Repeat on</legend><div className="choices">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((name,i)=><button type="button" key={name} aria-pressed={Boolean(weekMask&(1<<i))} onClick={()=>setWeekMask(current=>(current^(1<<i))||current)}>{name}</button>)}</div></fieldset>}
         <div className="row"><select aria-label="Activity type" value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option>Task</option><option>Movement</option></select><button disabled={busy} className="primary">Add activity</button></div>
       </form>
       {!todays.length && <p>Add one thing you want to finish today.</p>}
