@@ -23,3 +23,13 @@ input,select,button,.primary{border-radius:3px}.primary{background:#eac07d;color
 .login-card input,.panel input,.panel select{color:#223729}.login-card,.panel{color:#eef0da}.hero-copy h2,.welcome-copy h1{color:#fff1d5}
 
 .practice{display:grid;gap:.65rem;padding:1rem 0}.login-card summary{cursor:pointer;min-height:44px;padding-top:.75rem}.choices{flex-wrap:wrap}fieldset{min-width:0;border:1px solid var(--line)}
+
+:root{--ink:#232825;--paper:#fff;--leaf:#345849;--muted:#535c56;--line:#d6dcd7;background:#f5f6f4;color:var(--ink);font-family:system-ui,sans-serif}
+.brand{flex-wrap:wrap;background:white;color:var(--ink);font-family:inherit}.mark,.primary{background:var(--leaf);color:white}
+h1,h2,h3,.eyeline,.hud-tag{font-family:inherit;letter-spacing:-.025em}
+.panel,.login-card,.welcome-art,.day-hero,.mission-brief,.trail-status{border:1px solid var(--line);border-radius:12px;box-shadow:none;color:var(--ink)}
+.welcome-art,.day-hero,.pixel-field,.trail-status,.focus-tile,.mission-brief{background:#e9eee9}.landscape{display:none}
+.hero-copy h2,.welcome-copy h1,.trail-status strong,.receipt,.install p{color:var(--ink)}
+.welcome-copy p,.hero-copy>span,.eyeline{color:var(--muted)}.link{color:var(--leaf)}
+button,input,select,.primary{border-radius:7px}.desk nav [aria-current=page],.choices [aria-pressed=true]{background:#dce7df;color:#233e30}
+.trail-status progress,.panel progress{accent-color:var(--leaf)}.brand .link{font-size:.9rem}.check input[type=checkbox]{width:1.15rem;min-height:1.15rem}
