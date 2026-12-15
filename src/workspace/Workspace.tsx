@@ -16,6 +16,45 @@ function daysAgo(n:number){const date=new Date();date.setDate(date.getDate()-n);
 function minutes(v:Visit){return v.finished_at?Math.max(0,(Date.parse(v.finished_at)-Date.parse(v.joined_at))/60000):0;}
 const tabs:Tab[]=['Today','Focus','Circles','Progress','Quests','Avatar','Arena','Settings'];
 
+const invitedCode = new URLSearchParams(location.search).get('circle')?.slice(0,36) || '';
+
+function FocusMusic(){
+  const audio=useRef<AudioContext|null>(null);
+  const timer=useRef<number>();
+  const [playing,setPlaying]=useState(false);
+  const [message,setMessage]=useState('');
+  function stop(){
+    window.clearInterval(timer.current);
+    const ctx=audio.current;
+    audio.current=null;
+    if(ctx) void ctx.close().catch(()=>{});
+  }
+  useEffect(()=>stop,[]);
+  async function toggle(){
+    if(audio.current){stop();setPlaying(false);return;}
+    try{
+      const ctx=new AudioContext();
+      audio.current=ctx;
+      await ctx.resume();
+      if(audio.current!==ctx)return;
+      const notes=[261.63,329.63,392,523.25,440,392,329.63,293.66];
+      let beat=0;
+      function play(){
+        const voice=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
+        voice.type='sine';voice.frequency.value=notes[beat++ % notes.length];
+        gain.gain.setValueAtTime(.0001,t);
+        gain.gain.exponentialRampToValueAtTime(.07,t+.14);
+        gain.gain.exponentialRampToValueAtTime(.0001,t+1.8);
+        voice.connect(gain);gain.connect(ctx.destination);
+        voice.onended=()=>{voice.disconnect();gain.disconnect();};
+        voice.start(t);voice.stop(t+1.85);
+      }
+      play();timer.current=window.setInterval(play,940);setPlaying(true);setMessage('');
+    }catch{stop();setPlaying(false);setMessage('Audio unavailable. Check browser sound permissions.');}
+  }
+  return <><button className="link" aria-pressed={playing} onClick={toggle}>{playing?'Stop music':'Play focus music'}</button>{message&&<span role="status">{message}</span>}</>;
+}
+
 function Desk({logout}:{logout:()=>void}) {
   const [sound,setSound]=useState(true);
   const audio=useRef<AudioContext|null>(null);
@@ -44,7 +83,7 @@ function Desk({logout}:{logout:()=>void}) {
     ['Study with a partner','In Circles, create a circle and share its invite code privately. Your partner can join with the code. Choose Study together to use the same timer. Each member saves their own time.'],
     ['Read your week','Progress shows completed activities by planned day and focus minutes by finish day. A checked walk adds one movement activity. A saved 15-minute session adds 15 focus minutes. Compare days to see which routines you repeat.']
   ];
-  const [tab,setTab]=useState<Tab>('Today');
+  const [tab,setTab]=useState<Tab>(invitedCode?'Circles':'Today');
   const [tasks,setTasks]=useState<Action[]>([]);
   const [groups,setGroups]=useState<Group[]>([]);
   const [visits,setVisits]=useState<Visit[]>([]);
@@ -118,6 +157,7 @@ function Desk({logout}:{logout:()=>void}) {
     {error && <div className="feedback" role="alert">{error} <button onClick={()=>reload().catch(e=>setError(e.message))}>Retry</button></div>}
     {notice && <p role="status">{notice}</p>}
     {!ready ? <p aria-live="polite">Loading your workspace…</p> : <>
+    {tab==='Avatar'&&expedition&&<section className="panel"><h2>Your next upgrade</h2><p>{expedition.hero.blade===2?'Both blades unlocked. Equip one and join an expedition to put its attack bonus to work.':expedition.hero.quest_start===null?'Accept your next gear quest before completing activities.':Math.max(0,(expedition.hero.blade===0?3:8)-(expedition.hero.completed-expedition.hero.quest_start))+' more rewarded activities until your next blade.'}</p><button onClick={()=>setTab(expedition.hero.blade===2?'Arena':expedition.hero.quest_start===null?'Quests':'Today')}>{expedition.hero.blade===2?'Open arena':expedition.hero.quest_start===null?'Choose quest':'Open today’s activities'}</button></section>}
     {expedition&&['Today','Arena','Quests','Avatar','Settings'].includes(tab)&&<Expedition state={expedition} view={tab} groups={groups} send={send} busy={busy}/>}
     {tab==='Today' && <>
       <section className="day-hero"><div className="landscape" aria-hidden="true"><i/><b/><em/></div><div className="hero-copy"><span>Today’s plan</span><h2>{count} of {todays.length} complete</h2><progress value={count} max={todays.length||1} aria-label="Today’s completed activities"/></div></section>
@@ -139,10 +179,16 @@ function Desk({logout}:{logout:()=>void}) {
       <div className="choices">{[15,25,50].map(n=><button aria-pressed={duration===n} key={n} onClick={()=>setDuration(n)}>{n} min</button>)}</div>
       <p>{room?'Circle members join the same timer while a session is live.':'Choose a length, then give one task your attention.'}</p>
       <button className="primary" disabled={busy} onClick={()=>start(room)}>Start or join session</button></>}</section>}
-    {tab==='Circles' && <><div className="paired">{[false,true].map(join=><form key={String(join)} className="panel" onSubmit={e=>groupForm(e,join)}><h2>{join?'Join a circle':'Create a circle'}</h2><label>{join?'Invite code':'Circle name'}<input name="value" required maxLength={join?36:60} autoComplete="off"/></label><button disabled={busy} className="primary">{join?'Join circle':'Create circle'}</button></form>)}</div>
+    {tab==='Circles' && <><div className="paired">{[false,true].map(join=><form key={String(join)} className="panel" onSubmit={e=>groupForm(e,join)}><h2>{join?'Join a circle':'Create a circle'}</h2><label>{join?'Invite code':'Circle name'}<input name="value" defaultValue={join?invitedCode:undefined} required maxLength={join?36:60} autoComplete="off"/></label><button disabled={busy} className="primary">{join?'Join circle':'Create circle'}</button></form>)}</div>
       <section className="panel"><h2>Your circles</h2>{!groups.length&&<p>Create a circle for your study partners, or join using their invite code.</p>}
       {groups.map(g=><article key={g.id} className="circle"><h3>{g.name}</h3><p>{rooms.some(r=>r.group_id===g.id&&Date.parse(r.ends_at)>now)?'Study session live':'No session running'}</p>
-        <details><summary>Invite someone</summary><p>Share this code with your study partner.</p><code>{g.invite}</code></details>
+        <details><summary>Invite someone</summary><p>Send this invitation privately. Your partner signs in, selects Join circle, then chooses Study together.</p><code>{g.invite}</code><button onClick={async()=>{
+          const url=new URL('index.html',location.href);url.searchParams.set('circle',g.invite);
+          const invitation='Join '+g.name+' for a shared study session. '+url.href;
+          try{if(navigator.share)await navigator.share({title:'Reawaken study invitation',text:invitation});
+            else {await navigator.clipboard.writeText(invitation);setNotice('Invitation copied. Paste it into a message to your partner.');}}
+          catch(e){if(!(e instanceof DOMException && e.name==='AbortError'))setNotice('Copy the invite code above and send it to your partner.');}
+        }}>Share invitation</button></details>
         <button disabled={busy||!!active} onClick={()=>start(g.id)}>Study together</button></article>)}</section></>}
     {tab==='Progress' && <section className="panel"><h2>Last seven days</h2><p>{tasks.filter(t=>t.done).length} completed activities · {Math.round(visits.reduce((sum,v)=>sum+minutes(v),0))} focus minutes in the last seven days.</p><p>Compare the rows below to see when you made time for tasks, movement and study.</p>
       <table><thead><tr><th>Day</th><th>Tasks</th><th>Movement</th><th>Focus</th></tr></thead><tbody>{Array.from({length:7},(_,i)=>{const date=daysAgo(6-i),key=day(date);const done=tasks.filter(t=>t.done&&t.planned_for===key);
@@ -153,5 +199,5 @@ function Desk({logout}:{logout:()=>void}) {
 }
 export function Workspace(){
   const [signed,setSigned]=useState(false);
-  return <><header className="brand"><span aria-hidden="true" className="mark">r</span> Reawaken · Waypost<Install/></header><ReleaseBar/>{signed?<Desk logout={()=>setSigned(false)}/>:<Login enter={()=>setSigned(true)}/>}</>;
+  return <><header className="brand"><span aria-hidden="true" className="mark">r</span> Reawaken · Waypost<FocusMusic/><Install/></header><ReleaseBar/>{invitedCode&&!signed&&<section className="panel"><h2>Your study circle invitation</h2><p>Sign in to join a shared study timer. Your invite code is <code>{invitedCode}</code>.</p></section>}{signed?<Desk logout={()=>setSigned(false)}/>:<Login enter={()=>setSigned(true)}/>}</>;
 }
