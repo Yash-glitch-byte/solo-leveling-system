@@ -63,7 +63,7 @@ export async function db(path:string, method='GET', body?:unknown) {
         throw error;
       }
     }
-    renewing ??= (navigator.locks?navigator.locks.request(sessionKey,refresh):refresh()).finally(()=>{renewing=undefined;});
+    renewing ??= (navigator.locks?navigator.locks.request(sessionKey,refresh).then(()=>{}):refresh()).finally(()=>{renewing=undefined;});
     await renewing;
   }
   if (!auth) throw new Error('Sign in to continue.');
