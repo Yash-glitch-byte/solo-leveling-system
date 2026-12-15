@@ -8,7 +8,7 @@ import './workspace.css';
 
 type Tab='Quests'|'Avatar'|'Arena'|'Settings'|'Today'|'Focus'|'Circles'|'Progress';
 type Action={id:string;title:string;kind:'Task'|'Movement';done:boolean;skipped?:boolean;planned_for:string};
-type Group={id:string;name:string;invite:string};
+type Group={id:string;name:string;invite:string;can_delete_circle?:boolean};
 type Room={id:string;group_id:string|null;ends_at:string};
 type Visit={id:string;joined_at:string;finished_at:string|null;study_sessions:Room};
 function day(date:Date) {return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');}
@@ -110,7 +110,7 @@ function Desk({logout}:{logout:()=>void}) {
     const game=await db('rpc/trail_command','POST',{command:'state',args:{timezone:zone}});
     const [actions,circles,sessions,live] = await Promise.all([
       db('daily_actions?select=*&or=(done.eq.false,planned_for.gte.'+day(since)+')&order=created_at'),
-      db('study_groups?select=*&order=name'),
+      db('study_groups?select=*,can_delete_circle&order=name'),
       db('study_visits?select=id,joined_at,finished_at,study_sessions(id,group_id,ends_at)&or=(finished_at.is.null,finished_at.gte.'+encodeURIComponent(since.toISOString())+')'),
       db('study_sessions?select=id,group_id,ends_at&group_id=not.is.null&ends_at=gt.'+encodeURIComponent(new Date().toISOString()))
     ]);
@@ -185,7 +185,7 @@ function Desk({logout}:{logout:()=>void}) {
       <button className="primary" disabled={busy} onClick={()=>start(room)}>Start or join session</button></>}</section>}
     {tab==='Circles' && <><div className="paired">{[false,true].map(join=><form key={String(join)} className="panel" onSubmit={e=>groupForm(e,join)}><h2>{join?'Join a circle':'Create a circle'}</h2><label>{join?'Invite code':'Circle name'}<input name="value" defaultValue={join?invitedCode:undefined} required maxLength={join?36:60} autoComplete="off"/></label><button disabled={busy} className="primary">{join?'Join circle':'Create circle'}</button></form>)}</div>
       <section className="panel"><h2>Your circles</h2>{!groups.length&&<p>Create a circle for your study partners, or join using their invite code.</p>}
-      {groups.map(g=><article key={g.id} className="circle"><h3>{g.name}</h3><p>{rooms.some(r=>r.group_id===g.id&&Date.parse(r.ends_at)>now)?'Study session live':'No session running'}</p>
+      {groups.map(g=><article key={g.id} className="circle"><h3><span aria-hidden="true" className={rooms.some(r=>r.group_id===g.id&&Date.parse(r.ends_at)>now)?'camp-lamp lit':'camp-lamp'}/>{g.name}</h3><p>{rooms.some(r=>r.group_id===g.id&&Date.parse(r.ends_at)>now)?'Study session live':'No session running'}</p>
         <details><summary>Invite someone</summary><p>Send this invitation privately. Your partner signs in, selects Join circle, then chooses Study together.</p><code>{g.invite}</code><button onClick={async()=>{
           const url=new URL('index.html',location.href);url.searchParams.set('circle',g.invite);
           const invitation='Join '+g.name+' for a shared study session. '+url.href;
@@ -193,7 +193,11 @@ function Desk({logout}:{logout:()=>void}) {
             else {await navigator.clipboard.writeText(invitation);setNotice('Invitation copied. Paste it into a message to your partner.');}}
           catch(e){if(!(e instanceof DOMException && e.name==='AbortError'))setNotice('Copy the invite code above and send it to your partner.');}
         }}>Share invitation</button></details>
-        <button disabled={busy||!!active} onClick={()=>start(g.id)}>Study together</button></article>)}</section></>}
+        <button disabled={busy||!!active} onClick={()=>start(g.id)}>Study together</button>
+        <details><summary>Manage circle</summary><p>{g.can_delete_circle?'Deleting closes this circle and its expeditions for everyone. Saved study minutes and earned rewards stay in each account.':'Leaving removes this circle from your workspace.'}</p><button disabled={busy} onClick={()=>{
+          const action=g.can_delete_circle?'delete':'leave';
+          if(window.confirm((g.can_delete_circle?'Delete ':'Leave ')+g.name+'?'))void change(()=>db('rpc/manage_circle','POST',{circle_id:g.id,operation:action}),g.can_delete_circle?'Circle deleted.':'Circle left.',()=>setRoom(''));
+        }}>{g.can_delete_circle?'Delete circle':'Leave circle'}</button></details></article>)}</section></>}
     {tab==='Progress' && <section className="panel"><h2>Last seven days</h2><p>{tasks.filter(t=>t.done).length} completed activities · {Math.round(visits.reduce((sum,v)=>sum+minutes(v),0))} focus minutes in the last seven days.</p><p>Compare the rows below to see when you made time for tasks, movement and study.</p>
       <table><thead><tr><th>Day</th><th>Tasks</th><th>Movement</th><th>Focus</th></tr></thead><tbody>{Array.from({length:7},(_,i)=>{const date=daysAgo(6-i),key=day(date);const done=tasks.filter(t=>t.done&&t.planned_for===key);
         const mins=Math.round(visits.filter(v=>v.finished_at&&day(new Date(v.finished_at))===key).reduce((s,v)=>s+minutes(v),0));
