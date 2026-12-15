@@ -8,3 +8,18 @@
 @media(max-width:740px){.welcome,.desk,.paired{grid-template-columns:1fr}.welcome{gap:1rem}.welcome-art{min-height:245px}.welcome-copy h1{font-size:2.8rem}.welcome-copy p{max-width:23ch}.desk{padding:1rem;gap:1rem}.desk aside{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}.desk nav{display:flex;flex-wrap:wrap}.desk nav button,.signout{padding:.55rem .65rem;font-size:.9rem}.signout{margin:0}.day-hero{min-height:140px}.content{gap:.85rem}}
 
 .install{margin-left:auto;position:relative}.install button{font-size:.9rem}.install p{position:absolute;z-index:5;right:0;width:min(280px,80vw);padding:1rem;background:var(--paper);border:1px solid var(--line);border-radius:.75rem;font-size:1rem;font-weight:400;letter-spacing:normal}
+
+:root{--ink:#eef0da;--leaf:#316b55;--line:#506257;--paper:#23342e;--muted:#c0cbbb;color:var(--ink);background:#19261f}
+.brand{background:#16251e;color:#f5cf82;font-family:monospace}.mark{background:#d09b5a;color:#18261f;border-radius:2px}
+h1,h2,h3,.eyeline,.hud-tag{font-family:'Courier New',monospace;font-weight:700}h1,h2{letter-spacing:-.055em}
+.panel,.login-card,.welcome-art,.day-hero,.mission-brief{border-radius:3px;box-shadow:4px 4px 0 #101d18}
+input,select,button,.primary{border-radius:3px}.primary{background:#eac07d;color:#1c2e22}.link,.eyeline{color:#f1c887}
+.desk nav [aria-current=page],.choices [aria-pressed=true]{background:#405847;color:white}.focus-tile{background:#344236}.welcome-art,.day-hero{background:#374d40}.welcome-copy p,.hero-copy>span{color:#e1ead9}
+.landscape{opacity:.22}.welcome-copy{padding-bottom:12rem}.pixel-field{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 15px,#ffffff06 15px 16px),linear-gradient(#324938 70%,#26392c 70%)}
+.sprite{width:96px;display:grid;grid-template-columns:repeat(16,1fr);grid-auto-rows:6px;flex:none}.sprite i{display:block}.pixel-field .sprite{position:absolute;bottom:1.5rem;right:12%}.pixel-field .beacon{right:40%;bottom:2.4rem}
+.trail-status{display:flex;align-items:center;gap:1.25rem;background:#2b3f31;border:2px solid #73856e;padding:1rem}.trail-status strong,.receipt{color:#f4d596}.trail-status progress,.panel progress{width:100%;accent-color:#e4ae67}.feedback,.install-sheet{color:#213424}.install p{color:#d8e2d7}.desk aside nav{flex-wrap:wrap}
+@media(max-width:740px){.welcome-art{min-height:310px}.welcome-copy{padding-bottom:6rem}.desk aside nav{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}.desk nav button{text-align:center;padding:.35rem .1rem}.pixel-field .sprite{bottom:.5rem}}
+
+.login-card input,.panel input,.panel select{color:#223729}.login-card,.panel{color:#eef0da}.hero-copy h2,.welcome-copy h1{color:#fff1d5}
+
+.practice{display:grid;gap:.65rem;padding:1rem 0}.login-card summary{cursor:pointer;min-height:44px;padding-top:.75rem}.choices{flex-wrap:wrap}fieldset{min-width:0;border:1px solid var(--line)}
