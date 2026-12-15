@@ -33,3 +33,13 @@ h1,h2,h3,.eyeline,.hud-tag{font-family:inherit;letter-spacing:-.025em}
 .welcome-copy p,.hero-copy>span,.eyeline{color:var(--muted)}.link{color:var(--leaf)}
 button,input,select,.primary{border-radius:7px}.desk nav [aria-current=page],.choices [aria-pressed=true]{background:#dce7df;color:#233e30}
 .trail-status progress,.panel progress{accent-color:var(--leaf)}.brand .link{font-size:.9rem}.check input[type=checkbox]{width:1.15rem;min-height:1.15rem}
+
+:root{color-scheme:dark;--ink:#e5e6df;--paper:#282c29;--muted:#bbc2bb;--line:#49514a;--leaf:#b4c8af;background:#1d201e}
+.brand{background:#232724}.mark,.primary{background:#b4c8af;color:#1b251c}
+.welcome-art,.day-hero,.pixel-field,.trail-status,.mission-brief,.focus-tile{background:#303831}
+.pixel-field{background:radial-gradient(ellipse at 78% 85%,#424b40,#303831 65%)}
+.login-card input,.panel input,.panel select,input,select{background:#202521;color:var(--ink);border-color:#606b61}
+.desk nav [aria-current=page],.choices [aria-pressed=true]{background:#424d43;color:#f3f4ea}
+.release,.feedback{background:#464336;color:#fff1c7}.feedback p{color:inherit}
+.ranger-path{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:.65rem;padding:0;list-style:none;margin:.75rem 0 1.5rem}
+.ranger-path li{display:grid;justify-items:start;align-content:start;gap:.35rem;background:#222623;border:1px solid var(--line);border-radius:8px;padding:.75rem}.ranger-path [aria-current]{border-color:var(--leaf)}.ranger-path small{color:var(--muted)}.ranger-path .sprite{margin:.3rem 0}
