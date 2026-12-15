@@ -12,6 +12,7 @@ function confirmationMessage() {
   return fields.has('error') ? 'This confirmation link could not be used. Try signing in or request a fresh email.' : 'Email confirmation received. Sign in to open your workspace.';
 }
 const initialMessage=confirmationMessage();
+export const authLinkOpened=Boolean(initialMessage);
 export function Login({enter}:{enter:()=>void}) {
   const [signup, setSignup]=useState(false);
   const [reset,setReset]=useState(Boolean(recoveryToken));
@@ -28,12 +29,13 @@ export function Login({enter}:{enter:()=>void}) {
         setBusy(true); setMessage('');
         try {if(reset&&recoveryToken){
           await changeRecoveredPassword(recoveryToken,String(fields.get('password'))); recoveryToken=null;setReset(false);setMessage('Password updated. Sign in with your new password.');return;
-        }if(await signIn(String(fields.get('email')).trim(),String(fields.get('password')),signup))enter();
+        }if(await signIn(String(fields.get('email')).trim(),String(fields.get('password')),signup,fields.has('rememberDevice')))enter();
           else {setSignup(false);setMessage('Check your email to confirm your account, then sign in.');}}
         catch(err){setMessage(err instanceof Error?err.message:'Could not connect.');}finally{setBusy(false);}
       }}>
         {!reset&&<label>Email<input name="email" type="email" required autoComplete="email"/></label>}
         <label>Password<input name="password" type="password" required minLength={signup||reset?8:1} autoComplete={signup||reset?'new-password':'current-password'}/></label>
+        {!reset&&<label className="check"><input name="rememberDevice" type="checkbox" defaultChecked/>Keep me signed in on this device</label>}
         <button className="primary" disabled={!configured||busy}>{busy?'Connecting…':reset?'Save new password':signup?'Create account':'Sign in'}</button>
         {!reset&&!signup && <button type="button" className="link" disabled={busy||!configured} onClick={async e=>{
           const email=e.currentTarget.form?.elements.namedItem('email') as HTMLInputElement;

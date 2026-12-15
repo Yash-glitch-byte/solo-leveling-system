@@ -1,8 +1,8 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {db,signOut} from './cloud';
+import {db,signOut,hasSession} from './cloud';
 import {Expedition,ExpeditionState} from './Expedition';
 import {Install} from './Install';
-import {Login} from './Login';
+import {Login,authLinkOpened} from './Login';
 import {ReleaseBar} from './ReleaseBar';
 import './workspace.css';
 
@@ -164,6 +164,10 @@ function Desk({logout}:{logout:()=>void}) {
       {expedition?.receipt&&<p className="receipt">Last reward · +{expedition.receipt.xp} XP · +{expedition.receipt.hp} HP · +{expedition.receipt.gold} gold · {expedition.receipt.damage} boss damage</p>}
       <div className="paired"><section className="panel"><h2>Daily list</h2>
       <form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const title=String(new FormData(form).get('title')).trim();if(title)change(()=>repeat==='once'?db('daily_actions','POST',{title,kind,effort,planned_for:today}):db('rpc/trail_command','POST',{command:'habit',args:{title,kind,effort,timezone:zone,weekdays:repeat==='daily'?127:weekMask}}),'Added to your day.',()=>form.reset());}}>
+        <label>Start from a template<select defaultValue="" onChange={e=>{
+          const title=e.currentTarget.form?.elements.namedItem('title') as HTMLInputElement|null;
+          if(title&&e.target.value){title.value=e.target.value;setKind(e.target.selectedOptions[0].dataset.kind==='Movement'?'Movement':'Task');title.focus();}
+        }}><option value="">Custom activity</option>{['Solve one array problem','Review five flashcards','Read ten pages','Walk for 15 minutes','Stretch for five minutes'].map((name,index)=><option key={name} data-kind={index>=3?'Movement':'Task'}>{name}</option>)}</select></label>
         <label>New activity<input name="title" placeholder={kind==='Task'?'e.g. Revise linked lists':'e.g. Walk for 15 minutes'} maxLength={120} required/></label>
         <div className="row"><label>Effort<select value={effort} onChange={e=>setEffort(e.target.value)}><option value="easy">Easy · 8 XP</option><option value="standard">Standard · 18 XP</option><option value="hard">Hard · 32 XP</option></select></label><label>Repeat<select value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly on selected days</option></select></label></div>
         {repeat==='weekly'&&<fieldset><legend>Repeat on</legend><div className="choices">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((name,i)=><button type="button" key={name} aria-pressed={Boolean(weekMask&(1<<i))} onClick={()=>setWeekMask(current=>(current^(1<<i))||current)}>{name}</button>)}</div></fieldset>}
@@ -198,6 +202,34 @@ function Desk({logout}:{logout:()=>void}) {
     </>}</main></div>;
 }
 export function Workspace(){
-  const [signed,setSigned]=useState(false);
-  return <><header className="brand"><span aria-hidden="true" className="mark">r</span> Reawaken · Waypost<FocusMusic/><Install/></header><ReleaseBar/>{invitedCode&&!signed&&<section className="panel"><h2>Your study circle invitation</h2><p>Sign in to join a shared study timer. Your invite code is <code>{invitedCode}</code>.</p></section>}{signed?<Desk logout={()=>setSigned(false)}/>:<Login enter={()=>setSigned(true)}/>}</>;
+  const [signed,setSigned]=useState(()=>hasSession()&&!authLinkOpened);
+  useEffect(()=>{
+    const logout=()=>setSigned(false);
+    window.addEventListener('reawaken-signout',logout);
+    return ()=>window.removeEventListener('reawaken-signout',logout);
+  },[]);
+  const [taps,setTaps]=useState(true);
+  useEffect(()=>{
+    if(!taps)return;
+    let audio:AudioContext|undefined;
+    function tap(event:MouseEvent){
+      if(!(event.target instanceof Element)||!event.target.closest('button:not(:disabled),summary,input[type=checkbox]'))return;
+      navigator.vibrate?.(8);
+      try{
+        audio??=new AudioContext();
+        const ctx=audio;
+        void ctx.resume().then(()=>{
+          if(ctx.state!=='running')return;
+          const tone=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
+          tone.frequency.setValueAtTime(820,now);tone.frequency.exponentialRampToValueAtTime(400,now+.025);
+          gain.gain.setValueAtTime(.025,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.035);
+          tone.connect(gain);gain.connect(ctx.destination);tone.start(now);tone.stop(now+.04);
+          tone.onended=()=>{tone.disconnect();gain.disconnect();};
+        }).catch(()=>{});
+      }catch{}
+    }
+    document.addEventListener('click',tap);
+    return ()=>{document.removeEventListener('click',tap);void audio?.close().catch(()=>{});};
+  },[taps]);
+  return <><header className="brand"><span aria-hidden="true" className="mark">r</span> Reawaken · Waypost<FocusMusic/><button className="link" aria-pressed={taps} onClick={()=>setTaps(!taps)}>Tap feedback {taps?'on':'off'}</button><Install/></header><ReleaseBar/>{invitedCode&&!signed&&<section className="panel"><h2>Your study circle invitation</h2><p>Sign in to join a shared study timer. Your invite code is <code>{invitedCode}</code>.</p></section>}{signed?<Desk logout={()=>setSigned(false)}/>:<Login enter={()=>setSigned(true)}/>}</>;
 }

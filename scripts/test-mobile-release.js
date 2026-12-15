@@ -59,6 +59,8 @@ try {
   await page.getByLabel('Email').fill('member@example.test');
   await page.getByLabel('Password').fill('fixture-password');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByLabel('Start from a template').selectOption({label:'Walk for 15 minutes'});
+  assert.equal(await page.getByLabel('Activity type').inputValue(),'Movement');
   await page.getByLabel('New activity').fill('Evening walk');
   await page.getByLabel('Activity type').selectOption('Movement');
   await page.getByRole('button',{name:'Add activity'}).click();
@@ -66,8 +68,11 @@ try {
   await page.getByRole('heading',{name:'1 of 1 complete'}).waitFor();
   await page.getByRole('button',{name:'Progress',exact:true}).click();
   assert.match(await page.getByRole('row',{name:/Today/}).innerText(),/Today\s+0\s+1\s+0 min/);
-  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  assert.deepEqual(await page.evaluate(()=>Object.values(localStorage)),['fixture']);
   await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('heading',{name:'1 of 1 complete'}).waitFor();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
+  await page.reload();
   await page.getByRole('heading',{name:'Welcome back'}).waitFor();
 } finally {
   await browser?.close();
