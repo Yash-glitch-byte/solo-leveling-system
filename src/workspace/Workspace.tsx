@@ -110,7 +110,7 @@ function Desk({logout}:{logout:()=>void}) {
     const game=await db('rpc/trail_command','POST',{command:'state',args:{timezone:zone}});
     const [actions,circles,sessions,live] = await Promise.all([
       db('daily_actions?select=*&or=(done.eq.false,planned_for.gte.'+day(since)+')&order=created_at'),
-      db('study_groups?select=*,can_delete_circle&order=name'),
+      db('study_groups?select=*,can_delete_circle&order=name').catch(()=>db('study_groups?select=*&order=name')),
       db('study_visits?select=id,joined_at,finished_at,study_sessions(id,group_id,ends_at)&or=(finished_at.is.null,finished_at.gte.'+encodeURIComponent(since.toISOString())+')'),
       db('study_sessions?select=id,group_id,ends_at&group_id=not.is.null&ends_at=gt.'+encodeURIComponent(new Date().toISOString()))
     ]);
@@ -194,10 +194,10 @@ function Desk({logout}:{logout:()=>void}) {
           catch(e){if(!(e instanceof DOMException && e.name==='AbortError'))setNotice('Copy the invite code above and send it to your partner.');}
         }}>Share invitation</button></details>
         <button disabled={busy||!!active} onClick={()=>start(g.id)}>Study together</button>
-        <details><summary>Manage circle</summary><p>{g.can_delete_circle?'Deleting closes this circle and its expeditions for everyone. Saved study minutes and earned rewards stay in each account.':'Leaving removes this circle from your workspace.'}</p><button disabled={busy} onClick={()=>{
+        {typeof g.can_delete_circle==='boolean'&&<details><summary>Manage circle</summary><p>{g.can_delete_circle?'Deleting closes this circle and its expeditions for everyone. Saved study minutes and earned rewards stay in each account.':'Leaving removes this circle from your workspace.'}</p><button disabled={busy} onClick={()=>{
           const action=g.can_delete_circle?'delete':'leave';
           if(window.confirm((g.can_delete_circle?'Delete ':'Leave ')+g.name+'?'))void change(()=>db('rpc/manage_circle','POST',{circle_id:g.id,operation:action}),g.can_delete_circle?'Circle deleted.':'Circle left.',()=>setRoom(''));
-        }}>{g.can_delete_circle?'Delete circle':'Leave circle'}</button></details></article>)}</section></>}
+        }}>{g.can_delete_circle?'Delete circle':'Leave circle'}</button></details>}</article>)}</section></>}
     {tab==='Progress' && <section className="panel"><h2>Last seven days</h2><p>{tasks.filter(t=>t.done).length} completed activities · {Math.round(visits.reduce((sum,v)=>sum+minutes(v),0))} focus minutes in the last seven days.</p><p>Compare the rows below to see when you made time for tasks, movement and study.</p>
       <table><thead><tr><th>Day</th><th>Tasks</th><th>Movement</th><th>Focus</th></tr></thead><tbody>{Array.from({length:7},(_,i)=>{const date=daysAgo(6-i),key=day(date);const done=tasks.filter(t=>t.done&&t.planned_for===key);
         const mins=Math.round(visits.filter(v=>v.finished_at&&day(new Date(v.finished_at))===key).reduce((s,v)=>s+minutes(v),0));
