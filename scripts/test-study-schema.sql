@@ -7,6 +7,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth to authenticated;
 \ir ../supabase/migrations/202612130001_reawaken.sql
 \ir ../supabase/migrations/202612140002_waypost.sql
+\ir ../supabase/migrations/202612160001_circle_management.sql
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
 set role authenticated;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
@@ -55,4 +56,22 @@ set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
 select public.trail_command('start',jsonb_build_object('id',:'battle_id'));
 do $$ begin
  if (public.trail_command('state')->'battles'->0->>'maximum')::int<>120 then raise exception 'Team scaling failed'; end if;
+end $$;
+
+do $$ declare gid uuid; begin
+ select id into strict gid from public.study_groups;
+ begin
+   perform public.manage_circle(gid,'delete');
+   raise exception 'Member unexpectedly deleted circle';
+ exception when raise_exception then
+   if sqlerrm <> 'Circle change not allowed' then raise; end if;
+ end;
+end $$;
+select public.manage_circle(:'gid','leave');
+set request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+select public.manage_circle(:'gid','delete');
+reset role;
+do $$ begin
+ if exists(select from public.study_groups) then raise exception 'Circle still exists'; end if;
+ if (select count(*) from public.study_visits)<>2 then raise exception 'Study history lost'; end if;
 end $$;
